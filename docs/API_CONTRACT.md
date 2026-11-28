@@ -1,0 +1,151 @@
+# UMMM API Contract (main, shared by all)
+
+Single source of truth. Change only by pull request approved by the owner of the section AND all callers. Swagger UI: `http://localhost:8080/swagger-ui.html` (one group per developer).
+
+## Conventions
+- Base path `/api/v1`, JSON, JWT secured unless `public` / `internal` / `signed`.
+- Error shape (always): `{status, code, message, fields:{}}`.
+- Lists: query `page,size,sort` -> `{content,page,size,totalElements}`.
+- JWT claims: account id, type (`STAFF`|`APPLICANT`), roles, permissions.
+- Public enquiry/application steps send `otpToken` (body or header `X-Otp-Token`).
+- `internal` = called through the Java `api` interface; never open to the public.
+- No cancel endpoint for enquiries/applications. No endpoint to change registered email/phone.
+- Every state change calls `AuditApi.log`.
+- Paths: kebab-case, plural nouns; `{refNo}` = enquiry reference (ENQ-1042), `{id}` = numeric id.
+
+## Permission codes
+`ENQUIRY_VIEW`, `ENQUIRY_CREATE_STAFF`, `ENQUIRY_EXPORT`, `ENQUIRY_REJECT`, `OFFER_ISSUE`, `OFFER_TEMPLATE_MANAGE`, `AUDIT_VIEW`, `ROLE_MANAGE`, `STAFF_MANAGE`, `FORM_CONFIG`, `TEMPLATE_MANAGE`, `RETENTION_MANAGE`, `LEAD_MANAGE`, `MESSAGE_SEND`, `CHAT_REVIEW`, `REPORT_VIEW`, `APPLICATION_REVIEW`, `DOCUMENT_VERIFY`, `EVENT_MANAGE`, `CAMPAIGN_MANAGE`, `GROUP_MANAGE`, `ASSIGN_OVERRIDE`, `WORKLOAD_VIEW`, `FLAG_REVIEW`, `COURSE_CONFIG_VIEW`, `COURSE_CONFIG_EDIT`, `REGISTRATION_MANAGE`
+
+## Java service interfaces (the ONLY way modules call each other)
+| Interface | Package | Owner | Methods | Returns |
+|---|---|---|---|---|
+| AuditApi | `com.ummm.dev5.audit.api` | Dev5 | log(actor, action, entityType, refNo, details) | void |
+| OtpApi | `com.ummm.dev1.identity.api` | Dev1 | send(channel, target, purpose); verify(channel, target, purpose, code) | verify -> otpToken |
+| RecipientApi | `com.ummm.dev1.identity.api` | Dev1 | resolve(refNo, messageType) | to, channel, allowed, reason |
+| DraftApi | `com.ummm.dev1.identity.api` | Dev1 | get(refNo); save(refNo, json); markSubmitted(refNo); listUnsubmitted(olderThan) | draft JSON / refNos |
+| ApplicantAccountApi | `com.ummm.dev1.identity.api` | Dev1 | createFromApplication(refNo) | account id |
+| TemplateApi | `com.ummm.dev1.identity.api` | Dev1 | get(templateCode, sourceInstitution) | template text |
+| NotificationApi | `com.ummm.dev3.communication.api` | Dev3 | send(to, channel, templateCode, params) | message id |
+| OfferApi | `com.ummm.dev3.offer.api` | Dev3 | getByApplication(applicationId) | offer details |
+| CourseApi | `com.ummm.dev2.catalog.api` | Dev2 | getCourse(id); documents(id); fees(id); paymentStructures(id); intakes(id) | course DTOs (live from IIT) |
+| EnquiryApi | `com.ummm.dev2.enquiry.api` | Dev2 | get(refNo); contact(refNo); search(filter,page); createByStaff(request); updateStatus(refNo,status); statistics(groupBy) | enquiry DTOs, counts |
+| ApplicationApi | `com.ummm.dev4.application.api` | Dev4 | get(applicationId); byRefNo(refNo); updateStatus(applicationId,status); reviewQueue(page) | application DTOs |
+| PaymentApi | `com.ummm.dev4.payment.api` | Dev4 | status(applicationId) | NOT_PAID | PENDING | PAID |
+| SourceApi | `com.ummm.dev4.marketing.api` | Dev4 | sources(); events(); campaign(code) | source, event, campaign DTOs |
+| AssignmentApi | `com.ummm.dev5.routing.api` | Dev5 | autoAssign(refNo, programmeCode); getAssignee(refNo) | counsellor id |
+| FlagApi | `com.ummm.dev5.routing.api` | Dev5 | raise(refNo, otherRefNo, reason) | flag id |
+| RegistrationApi | `com.ummm.dev5.registration.api` | Dev5 | start(applicationId) | registration id |
+| RetentionApi | `com.ummm.shared.api` | 2,3,4 implement; Dev1 calls | findInactive(cutoff); export(id); delete(id); restore(payload) | archive payload |
+
+## Events (`com.ummm.shared.events.Events`)
+| Event | Published by |
+|---|---|
+| EnquiryCreated | Dev2 |
+| EnquiryAssigned / Reassigned | Dev5 |
+| ApplicationSubmitted | Dev4 |
+| DocumentRejected | Dev4 |
+| OfferIssued | Dev3 |
+| PaymentPaid | Dev4 |
+| StudentRegistered | Dev5 |
+| IitApiFailed | Dev2 |
+
+## Dev1 - Security, accounts, drafts, recipient rules
+| Method | Path | Access | Request / response |
+|---|---|---|---|
+| POST | `/auth/login` | public | body {email,password} -> {accessToken,refreshToken,userType,roles} |
+| POST | `/auth/refresh` | public | body {refreshToken} -> {accessToken} |
+| POST | `/auth/forgot-password, /auth/reset-password` | public + OTP | password reset (otpToken) |
+| POST | `/otp/send` | public, rate limited | {channel,target,purpose} -> 204 |
+| POST | `/otp/verify` | public | {channel,target,purpose,code} -> {otpToken} |
+| POST | `/me/change-password` | signed in + OTP | {oldPassword,newPassword,otpToken}. No endpoint for email/phone change |
+| GET, POST | `/me/identity-consent` | applicant | show privacy notice / record consent |
+| POST | `/me/identity` | applicant | {type NIC|PASSPORT,number}; 403 without consent |
+| GET, PUT | `/drafts/{refNo}` | otpToken or applicant | draft JSON |
+| GET, POST, PUT | `/admin/roles` | ROLE_MANAGE | create/edit roles |
+| PATCH | `/admin/roles/{id}/enabled` | ROLE_MANAGE | {enabled} |
+| GET | `/admin/permissions` | ROLE_MANAGE | permission codes |
+| GET, POST, PUT | `/admin/staff` | STAFF_MANAGE | staff accounts |
+| POST | `/admin/accounts/applicant` | STAFF_MANAGE | admin-created applicant account |
+| GET, PUT | `/admin/forms, /admin/message-templates` | FORM_CONFIG, TEMPLATE_MANAGE | per source institution |
+| POST | `/recipients/resolve` | internal | {refNo,messageType} -> {to,channel,allowed,reason} |
+| GET, POST | `/admin/retention/archive, /admin/retention/restore/{id}` | RETENTION_MANAGE | view / restore archive |
+
+## Dev2 - IIT course API, public portal, enquiry
+| Method | Path | Access | Request / response |
+|---|---|---|---|
+| GET | `/courses` | public | search programmes (live from IIT) |
+| GET | `/courses/{id}` | public | programme details |
+| GET | `/courses/{id}/documents` | public | mandatory + optional documents |
+| GET | `/courses/{id}/fees, /payment-structures, /intakes` | public | fee types, payment options, intakes |
+| POST | `/enquiries/duplicate-check` | public | {email,phone} -> existing details or none |
+| POST | `/enquiries` | public | form fields, entryPath, consent, marketingConsent, emailOtpToken, phoneOtpToken -> {refNo} |
+| POST | `/enquiries/status` | public | {refNo,otpToken} -> status |
+| POST | `/enquiries/{refNo}/start-application` | public + OTP | -> {applicationUrl} |
+| GET | `/enquiries` | internal | search behind EnquiryApi.search (used by Dev5 manager list). Filters: source, programme, entryPath, status, year, intake |
+| GET | `/enquiries/{refNo}` | ENQUIRY_VIEW | one enquiry |
+| GET | `/enquiries/{refNo}/contact` | internal | email, phone, guardian, consents |
+| POST | `/enquiries/staff` | ENQUIRY_CREATE_STAFF | walk-in, phone or event enquiry |
+| PATCH | `/enquiries/{refNo}/status` | internal | used by Dev4 and Dev5 |
+| PATCH | `/enquiries/{refNo}/programme` | internal | match programme after IIT outage |
+| GET | `/enquiries/statistics` | ENQUIRY_VIEW | counts by event, campaign or source |
+
+## Dev3 - Leads, offers, all communication
+| Method | Path | Access | Request / response |
+|---|---|---|---|
+| GET | `/leads` | LEAD_MANAGE | filters: mine, stage, priority, year, intake |
+| GET, PATCH | `/leads/{id}` | LEAD_MANAGE | view; change stage/priority |
+| GET, POST | `/leads/{id}/follow-ups` | LEAD_MANAGE | {type,time,outcome} |
+| POST | `/leads/{id}/mark-successful` | LEAD_MANAGE | sends application link email |
+| GET | `/offers/review-queue` | OFFER_ISSUE | applications ready for review |
+| POST | `/offers` | OFFER_ISSUE | {applicationId,templateId} manual issue; publishes OfferIssued |
+| GET | `/offers/{applicationId}` | applicant, staff | view offer |
+| GET, POST, PUT | `/offer-templates` | OFFER_TEMPLATE_MANAGE | offer letter templates |
+| POST | `/notifications/send` | internal | {to,channel,templateCode,params} -> {messageId} |
+| GET, POST | `/messages` | MESSAGE_SEND | counsellor email + history (Sent/Pending/Failed) |
+| POST | `/messages/{id}/retry` | MESSAGE_SEND | retry failed |
+| GET, PUT | `/admin/reminder-rules` | TEMPLATE_MANAGE | waiting periods |
+| POST | `/chatbot/sessions, /chatbot/sessions/{id}/messages` | public | FAQ chatbot; handover with reason |
+| GET | `/chatbot/sessions` | CHAT_REVIEW | review; open the enquiry |
+| GET | `/reports/engagement` | REPORT_VIEW | ?from&to&format=json|xlsx|pdf |
+| GET | `/me/overview` | applicant | enquiries, application, offer, payment, messages |
+
+## Dev4 - Application, documents, payment, events, campaigns
+| Method | Path | Access | Request / response |
+|---|---|---|---|
+| POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry |
+| GET, PUT | `/applications/{id}` | owner, APPLICATION_REVIEW | read/edit; edit refused after offer issued |
+| POST | `/applications/{id}/submit` | owner | confirm + privacy notice + guardian consent; creates account |
+| GET | `/applications` | APPLICATION_REVIEW | filters: status, documentCompletion |
+| PATCH | `/applications/{id}/status` | internal | used by Dev5 for rejection |
+| GET | `/applications/{id}/requirements` | owner, staff | documents, fees, payment conditions |
+| GET | `/applications/{id}/documents` | owner, staff | checklist with statuses |
+| POST | `/applications/{id}/documents` | owner | upload or mark Upload Later (multipart) |
+| PUT | `/documents/{docId}` | owner | replacement upload |
+| PATCH | `/documents/{docId}/verification` | DOCUMENT_VERIFY | {status VERIFIED|UNCLEAR,remarks}; UNCLEAR publishes DocumentRejected |
+| GET | `/applications/{id}/payment` | owner, staff | payment status + option |
+| POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
+| POST | `/payments/webhook` | signed, no JWT | payment result from provider |
+| GET, POST, PUT | `/events` | EVENT_MANAGE | events |
+| GET | `/sources` | any | source list for forms |
+| GET, POST, PUT | `/campaigns` | CAMPAIGN_MANAGE | campaigns + tracking code |
+| GET | `/dashboard/marketing` | REPORT_VIEW | enquiries, applications, students per campaign/event |
+
+## Dev5 - Assignment, audit, manager console, registration
+| Method | Path | Access | Request / response |
+|---|---|---|---|
+| GET, POST, PUT | `/counsellor-groups` | GROUP_MANAGE | groups |
+| POST | `/counsellor-groups/{id}/members` | GROUP_MANAGE | add counsellors/marketing officers |
+| POST | `/assignments/auto` | internal | {refNo,programmeCode} -> {counsellorId} |
+| PUT | `/assignments/{refNo}` | ASSIGN_OVERRIDE | {counsellorId,reason} |
+| GET | `/assignments/{refNo}/history` | ENQUIRY_VIEW | automatic + manual changes |
+| GET | `/workload` | WORKLOAD_VIEW | per-counsellor counts + assigned enquiries |
+| GET | `/manager/enquiries, /manager/enquiries/export.csv` | ENQUIRY_VIEW, ENQUIRY_EXPORT | filtered list (EnquiryApi.search) and CSV |
+| GET, PATCH | `/flags` | FLAG_REVIEW | shared-contact review: keep separate or link |
+| POST | `/flags` | internal | raised by Dev2 |
+| POST | `/rejections` | ENQUIRY_REJECT | {entityType,refNo,reason (required)} |
+| GET | `/audit-logs` | AUDIT_VIEW | filters: actor, action, refNo, from, to |
+| GET | `/course-config` | COURSE_CONFIG_VIEW | latest config + lastUpdated |
+| PUT | `/course-config/{courseId}` | COURSE_CONFIG_EDIT | admin overrides |
+| POST | `/registration/start` | internal | called by Dev4 when payment PAID |
+| PATCH | `/registration/{applicationId}` | REGISTRATION_MANAGE | physical docs verified, IIT ID, partner ID |
+| GET | `/registration, /students/{applicationId}` | REGISTRATION_MANAGE | registration + student status |

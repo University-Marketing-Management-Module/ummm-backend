@@ -1,0 +1,8 @@
+# Local PostgreSQL for everyone: docker compose up -d
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_DB: ummm, POSTGRES_USER: ummm, POSTGRES_PASSWORD: ummm }
+    ports: ["5432:5432"]
+    volumes: [ummm_pg:/var/lib/postgresql/data]
+volumes: { ummm_pg: {} }

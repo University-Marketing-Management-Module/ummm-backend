@@ -1,0 +1,22 @@
+# Replace @devN-github with real GitHub usernames. Owner must review PRs touching their files.
+/backend/src/main/java/com/ummm/shared/ @dev1-github
+/backend/pom.xml @dev1-github
+/backend/src/main/resources/application.yml @dev1-github
+/frontend/src/shared/ @dev1-github
+/backend/src/main/java/com/ummm/dev1/ @dev1-github
+/backend/src/main/resources/db/migration/dev1/ @dev1-github
+/frontend/src/dev1/ @dev1-github
+/backend/src/main/java/com/ummm/dev2/ @dev2-github
+/backend/src/main/resources/db/migration/dev2/ @dev2-github
+/frontend/src/dev2/ @dev2-github
+/backend/src/main/java/com/ummm/dev3/ @dev3-github
+/backend/src/main/resources/db/migration/dev3/ @dev3-github
+/frontend/src/dev3/ @dev3-github
+/backend/src/main/java/com/ummm/dev4/ @dev4-github
+/backend/src/main/resources/db/migration/dev4/ @dev4-github
+/frontend/src/dev4/ @dev4-github
+/backend/src/main/java/com/ummm/dev5/ @dev5-github
+/backend/src/main/resources/db/migration/dev5/ @dev5-github
+/frontend/src/dev5/ @dev5-github
+/docs/API_CONTRACT.md @dev1-github @dev2-github @dev3-github @dev4-github @dev5-github
+/backend/src/test/java/com/ummm/ArchitectureTest.java @dev1-github
