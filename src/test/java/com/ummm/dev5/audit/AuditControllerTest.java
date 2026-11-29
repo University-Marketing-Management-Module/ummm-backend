@@ -12,6 +12,7 @@ import com.ummm.dev5.audit.dto.AuditLogDto;
 import com.ummm.dev5.audit.service.AuditService;
 import com.ummm.shared.config.SecurityConfig;
 import com.ummm.shared.response.PageResponse;
+import com.ummm.shared.security.JwtService;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,14 @@ import org.springframework.test.web.servlet.MockMvc;
 class AuditControllerTest {
 
     @Autowired MockMvc mvc;            // sends fake HTTP requests
+    @Autowired JwtService jwt;         // from SecurityConfig: creates a real token for the test
     @MockBean AuditService service;    // fake service, so we only test the controller
+
+    /** A token for a signed-in staff member who has the AUDIT_VIEW permission. */
+    private String bearer() {
+        return "Bearer " + jwt.createAccessToken(1L, "tester@ummm.test", "STAFF",
+                List.of("ADMIN"), List.of("AUDIT_VIEW"));
+    }
 
     // Test 1: filters are accepted and the JSON comes back correctly
     @Test
@@ -36,7 +44,8 @@ class AuditControllerTest {
         when(service.search(any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new PageResponse<>(List.of(dto), 0, 20, 1));
 
-        mvc.perform(get("/api/v1/audit-logs?actor=staff1&refNo=ENQ-1042"))
+        mvc.perform(get("/api/v1/audit-logs?actor=staff1&refNo=ENQ-1042")
+                        .header("Authorization", bearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
                 .andExpect(jsonPath("$.content[0].refNo").value("ENQ-1042"));
@@ -48,7 +57,15 @@ class AuditControllerTest {
         when(service.search(any(), any(), any(), any(), any(), anyInt(), anyInt()))
                 .thenReturn(new PageResponse<>(List.of(), 0, 20, 0));
 
-        mvc.perform(get("/api/v1/audit-logs?from=2026-11-01T00:00:00Z&to=2026-11-30T23:59:59Z"))
+        mvc.perform(get("/api/v1/audit-logs?from=2026-11-01T00:00:00Z&to=2026-11-30T23:59:59Z")
+                        .header("Authorization", bearer()))
                 .andExpect(status().isOk());
+    }
+
+    // Test 3: without a token the endpoint refuses the request (JWT security from Dev1)
+    @Test
+    void search_without_token_is_rejected() throws Exception {
+        mvc.perform(get("/api/v1/audit-logs"))
+                .andExpect(status().isUnauthorized());
     }
 }

@@ -3,8 +3,7 @@ package com.ummm.shared.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
@@ -14,15 +13,13 @@ import java.util.Date;
 import java.util.List;
 
 /** Creates and checks JWTs. Access token carries id, type, roles and permissions (SRS 2.6). Owner: Dev1. */
-@Service
+
 public class JwtService {
     private final SecretKey key;
     private final long accessMinutes;
     private final long refreshDays;
 
-    public JwtService(@Value("${ummm.jwt-secret}") String secret,
-                      @Value("${ummm.jwt-access-minutes:60}") long accessMinutes,
-                      @Value("${ummm.jwt-refresh-days:7}") long refreshDays) {
+public JwtService(String secret, long accessMinutes, long refreshDays) {
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)); // secret must be 32+ characters
         this.accessMinutes = accessMinutes;
         this.refreshDays = refreshDays;
