@@ -82,6 +82,5 @@ public class SecurityConfig {
   private static void writeError(HttpServletResponse res, int status, String code, String message) throws IOException {
     res.setStatus(status);
     res.setContentType("application/json");
-    res.getWriter().write("{\"status\":" + status + ",\"code\":\"" + code + "\",\"message\":\"" + message + "\"}");
-  }
+    res.getWriter().write("{\"status\":" + status + ",\"code\":\"" + code + "\",\"message\":\"" + message + "\",\"fields\":{}}");  }
 }
