@@ -31,6 +31,24 @@ public class Application {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "address")
+    private String address;
+
+    @Column(name = "country")
+    private String country;
+
+    @Column(name = "branch")
+    private String branch;
+
+    @Column(name = "programme")
+    private String programme;
+
+    @Column(name = "intake")
+    private String intake;
+
+    @Column(name = "study_mode")
+    private String studyMode;
+
     // Records when the application was last updated.
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -92,6 +110,24 @@ public class Application {
     public void setDocumentStatus(String documentStatus) {
         this.documentStatus = documentStatus;
     }
+
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
+
+    public String getCountry() { return country; }
+    public void setCountry(String country) { this.country = country; }
+
+    public String getBranch() { return branch; }
+    public void setBranch(String branch) { this.branch = branch; }
+
+    public String getProgramme() { return programme; }
+    public void setProgramme(String programme) { this.programme = programme; }
+
+    public String getIntake() { return intake; }
+    public void setIntake(String intake) { this.intake = intake; }
+
+    public String getStudyMode() { return studyMode; }
+    public void setStudyMode(String studyMode) { this.studyMode = studyMode; }
 
     // Returns the application creation time.
     public Instant getCreatedAt() {
