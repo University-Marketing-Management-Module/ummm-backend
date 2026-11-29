@@ -45,3 +45,18 @@ cd ../frontend && cp .env.example .env.local && npm install && npm run dev   # :
 3. Settings > Branches: protect `main` and `develop` (pull request, 1 approval, CODEOWNERS review, CI must pass).
 4. Replace `@devN-github` in `.github/CODEOWNERS`.
 5. Daily: `git checkout develop && git pull && git checkout -b devN/feature` -> commit -> push -> PR to `develop`.
+
+## Database migration number ranges
+
+Each member keeps their migrations in their own folder and number range. Use each number once. Never edit a migration that is already merged: add a new file with the next number.
+
+| Owner | Folder | Range | Next free number |
+|---|---|---|---|
+| Dev1 (identity, retention) | `db/migration/dev1` | V101 to V199 | V105 |
+| Dev2 (catalog, enquiry) | `db/migration/dev2` | V201 to V299 | V203 |
+| Dev3 (communication, lead, offer) | `db/migration/dev3` | V301 to V399 | V304 |
+| Dev4 (application, payment, marketing) | `db/migration/dev4` | V401 to V499 | V406 |
+| Dev5 (routing, audit, registration) | `db/migration/dev5` | V501 to V599 | V504 |
+
+Flyway runs with `out-of-order: true`, so numbers from different folders can merge in any order.
+After pulling new migrations, run `docker compose down -v` and `docker compose up -d` if Flyway reports a checksum mismatch.
