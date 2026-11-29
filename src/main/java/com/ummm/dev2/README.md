@@ -55,12 +55,12 @@ home, programme search/detail, entry-path page, enquiry form, OTP verify, confir
 | GET | `/courses/{id}/documents` | public | mandatory + optional documents |
 | GET | `/courses/{id}/fees, /payment-structures, /intakes` | public | fee types, payment options, intakes |
 | POST | `/enquiries/duplicate-check` | public | {email,phone} -> existing details or none |
-| POST | `/enquiries` | public | form fields, entryPath, consent, marketingConsent, emailOtpToken, phoneOtpToken -> {refNo} |
+| POST | `/enquiries` | public | form fields (title, firstName, middleName, lastName, ageGroup `18_OR_OVER`\|`UNDER_18`, source, phone, email, helpMessage, programme, preferredContactMethod), entryPath, contactConsent, marketingConsent, emailOtpToken, phoneOtpToken -> {refNo} |
 | POST | `/enquiries/status` | public | {refNo,otpToken} -> status |
 | POST | `/enquiries/{refNo}/start-application` | public + OTP | -> {applicationUrl} |
 | GET | `/enquiries` | internal | search behind EnquiryApi.search (used by Dev5 manager list). Filters: source, programme, entryPath, status, year, intake |
-| GET | `/enquiries/{refNo}` | ENQUIRY_VIEW | one enquiry |
-| GET | `/enquiries/{refNo}/contact` | internal | email, phone, guardian, consents |
+| GET | `/enquiries/{refNo}` | ENQUIRY_VIEW | one enquiry: refNo, status, entryPath, programme, source, title, firstName, middleName, lastName, ageGroup, helpMessage |
+| GET | `/enquiries/{refNo}/contact` | internal | email, phone, preferredContactMethod, guardian, consents (contactConsent, marketingConsent, guardianConsent) |
 | POST | `/enquiries/staff` | ENQUIRY_CREATE_STAFF | walk-in, phone or event enquiry |
 | PATCH | `/enquiries/{refNo}/status` | internal | used by Dev4 and Dev5 |
 | PATCH | `/enquiries/{refNo}/programme` | internal | match programme after IIT outage |
