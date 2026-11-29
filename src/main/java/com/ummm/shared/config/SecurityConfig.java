@@ -1,6 +1,7 @@
 package com.ummm.shared.config;
 
 import com.ummm.shared.security.JwtAuthFilter;
+import com.ummm.shared.security.JwtService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -55,7 +56,14 @@ public class SecurityConfig {
     return source;
   }
 
-  @Bean SecurityFilterChain chain(HttpSecurity http, JwtAuthFilter jwtFilter) throws Exception {
+  @Bean JwtService jwtService(@Value("${ummm.jwt-secret}") String secret,
+                              @Value("${ummm.jwt-access-minutes:60}") long accessMinutes,
+                              @Value("${ummm.jwt-refresh-days:7}") long refreshDays) {
+    return new JwtService(secret, accessMinutes, refreshDays);
+  }
+
+  @Bean SecurityFilterChain chain(HttpSecurity http, JwtService jwtService) throws Exception {
+    JwtAuthFilter jwtFilter = new JwtAuthFilter(jwtService);
     http.csrf(c -> c.disable())
             .cors(Customizer.withDefaults())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
