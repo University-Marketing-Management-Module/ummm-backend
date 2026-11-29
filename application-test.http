@@ -1,0 +1,8 @@
+POST http://localhost:8080/api/v1/applications
+Content-Type: application/json
+
+{
+  "refNo": "ENQ-TEST-001",
+  "linkToken": null,
+  "otpToken": null
+}
