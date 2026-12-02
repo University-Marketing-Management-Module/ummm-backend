@@ -1,23 +1,44 @@
 
 package com.ummm.dev3.communication.service;
 
+import com.ummm.dev3.communication.config.NotificationProperties;
 import org.springframework.stereotype.Component;
 
 /**
  * Handles email notification delivery.
- * Called by NotificationSender.
- * Covers COM-01, COM-03 and other email notification requirements.
+ * Uses configured email settings and ConsoleAdapter
+ * for initial console-based simulation.
  */
 @Component
 public class EmailAdapter {
 
+    private final ConsoleAdapter consoleAdapter;
+    private final NotificationProperties notificationProperties;
+
+    public EmailAdapter(
+            ConsoleAdapter consoleAdapter,
+            NotificationProperties notificationProperties) {
+
+        this.consoleAdapter = consoleAdapter;
+        this.notificationProperties = notificationProperties;
+    }
+
+    /**
+     * Simulates sending an email notification.
+     */
     public void sendEmail(String to, String subject, String message) {
 
-        System.out.println("\n========== EMAIL ==========");
-        System.out.println("To      : " + to);
-        System.out.println("Subject : " + subject);
-        System.out.println("Message : " + message);
-        System.out.println("Status  : Console simulation");
-        System.out.println("===========================\n");
+        NotificationProperties.Email email =
+                notificationProperties.getEmail();
+
+        consoleAdapter.send(
+                "EMAIL",
+                to,
+                "From: " + email.getFrom()
+                        + "\nSubject: " + subject
+                        + "\nSMTP Host: " + email.getHost()
+                        + "\nSMTP Port: " + email.getPort()
+                        + "\n" + message
+        );
     }
 }

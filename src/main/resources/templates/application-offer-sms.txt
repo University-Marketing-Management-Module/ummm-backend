@@ -1,0 +1,2 @@
+
+Congratulations {{applicantName}}! IIT has issued you an admission offer for {{programmeName}}. Offer type: {{offerType}}. Please check your application portal before {{expiryDate}} for details. - IIT Admissions

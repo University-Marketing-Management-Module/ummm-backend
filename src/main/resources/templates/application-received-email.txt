@@ -1,0 +1,18 @@
+
+Subject: Application Received - Informatics Institute of Technology (IIT)
+
+Dear {{applicantName}},
+
+Thank you for applying to the Informatics Institute of Technology (IIT).
+
+We are pleased to confirm that your application has been successfully received.
+
+Application Reference: {{applicationReference}}
+
+Our admissions team will review your application and contact you regarding the next steps.
+
+Thank you for choosing IIT.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

@@ -1,3 +1,4 @@
+
 package com.ummm.dev3.communication.service;
 
 import com.ummm.dev3.communication.api.NotificationApi;
@@ -27,8 +28,11 @@ class NotificationLoggingIntegrationTest {
         String messageId = notificationApi.send(
                 "sprint1-test@example.com",
                 "EMAIL",
-                "ENQUIRY_CONFIRMATION",
-                Map.of("name", "Sprint 1 Test")
+                "application-received",
+                Map.of(
+                        "applicantName", "Sprint 1 Test",
+                        "applicationReference", "IIT-TEST-001"
+                )
         );
 
         assertNotNull(messageId);
@@ -40,10 +44,20 @@ class NotificationLoggingIntegrationTest {
                 .orElseThrow(() -> new AssertionError(
                         "Notification was not saved in the database"));
 
-        assertEquals("sprint1-test@example.com", savedLog.getRecipient());
+        assertEquals(
+                "sprint1-test@example.com",
+                savedLog.getRecipient()
+        );
+
         assertEquals("EMAIL", savedLog.getChannel());
-        assertEquals("ENQUIRY_CONFIRMATION", savedLog.getTemplateCode());
+
+        assertEquals(
+                "application-received",
+                savedLog.getTemplateCode()
+        );
+
         assertEquals("SENT", savedLog.getStatus());
+
         assertNotNull(savedLog.getCreatedAt());
         assertNotNull(savedLog.getSentAt());
     }
