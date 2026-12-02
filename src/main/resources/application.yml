@@ -1,3 +1,4 @@
+
 spring:
   application.name: ummm
   datasource:
@@ -5,18 +6,32 @@ spring:
     username: ${DB_USER:ummm}
     password: ${DB_PASSWORD:ummm}
   jpa:
-    hibernate.ddl-auto: validate      # schema comes from Flyway only
+    hibernate.ddl-auto: validate
     open-in-view: false
   flyway:
-    locations: classpath:db/migration  # scans dev1..dev5 sub-folders
-    out-of-order: true                 # V101..V5xx from different folders merge in any order
+    locations: classpath:db/migration
+    out-of-order: true
   servlet.multipart.max-file-size: ${MAX_UPLOAD:10MB}
+
 server.port: 8080
+
 ummm:
   jwt-secret: ${JWT_SECRET:change-me-change-me-change-me-change-me}
   iit:
-    base-url: ${IIT_BASE_URL:http://localhost:9090}   # WireMock mock by default (Dev2)
+    base-url: ${IIT_BASE_URL:http://localhost:9090}
     api-key: ${IIT_API_KEY:dev}
   payment.webhook-secret: ${PAYMENT_WEBHOOK_SECRET:dev}
+
+  notification:
+    email:
+      host: ${MAIL_HOST:localhost}
+      port: ${MAIL_PORT:1025}
+      username: ${MAIL_USERNAME:}
+      password: ${MAIL_PASSWORD:}
+      from: ${MAIL_FROM:no-reply@ummm.local}
+    sms:
+      api-url: ${SMS_API_URL:}
+      api-key: ${SMS_API_KEY:}
+
 springdoc:
   swagger-ui.path: /swagger-ui.html

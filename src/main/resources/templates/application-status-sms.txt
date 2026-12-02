@@ -1,0 +1,2 @@
+
+Dear {{applicantName}}, your IIT application ({{applicationReference}}) status has been updated to: {{applicationStatus}}. Please check the application portal for details. - IIT Admissions

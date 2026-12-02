@@ -1,0 +1,2 @@
+
+Dear {{applicantName}}, this is a reminder to complete the following action for your IIT application ({{applicationReference}}): {{pendingAction}}. Due date: {{dueDate}}. - IIT Admissions

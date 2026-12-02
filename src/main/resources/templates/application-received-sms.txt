@@ -1,0 +1,2 @@
+
+Dear {{applicantName}}, IIT has successfully received your application. Your reference number is {{applicationReference}}. Our admissions team will contact you regarding the next steps. - IIT Admissions

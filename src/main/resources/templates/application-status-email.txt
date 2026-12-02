@@ -1,0 +1,18 @@
+
+Subject: Application Status Update - IIT
+
+Dear {{applicantName}},
+
+There is an update regarding your application to the Informatics Institute of Technology (IIT).
+
+Application Reference: {{applicationReference}}
+
+Current Status: {{applicationStatus}}
+
+Additional Information: {{remarks}}
+
+Please check your application portal for further details.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)
