@@ -13,7 +13,10 @@ public record ApplicationStartResponse(
         String status,
 
         // Current document verification status.
-        String documentStatus
+        String documentStatus,
+
+        // Details from the enquiry, to prefill the application form.
+        ApplicationPrefillResponse prefill
 
 ) {
 }
