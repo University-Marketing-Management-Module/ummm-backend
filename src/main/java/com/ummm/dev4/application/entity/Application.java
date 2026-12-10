@@ -3,6 +3,8 @@ package com.ummm.dev4.application.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 // Represents an application owned and managed by DEV 04.
 @Entity
@@ -49,6 +51,18 @@ public class Application {
     @Column(name = "study_mode")
     private String studyMode;
 
+    // When the applicant submitted the application.
+    @Column(name = "submitted_at")
+    private Instant submittedAt;
+
+    // The applicant accepted the privacy notice (FR-APP-11).
+    @Column(name = "privacy_notice_accepted", nullable = false)
+    private boolean privacyNoticeAccepted;
+
+    // Guardian consent recorded for under-18 applicants (FR-APP-13).
+    @Column(name = "guardian_consent", nullable = false)
+    private boolean guardianConsent;
+
     // Records when the application was last updated.
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -61,6 +75,30 @@ public class Application {
         this.refNo = refNo;
         this.status = "DRAFT";
         this.documentStatus = "NOT_STARTED";
+    }
+
+    // Lists the required personal and course details that are still empty.
+    public List<String> missingDetails() {
+        List<String> missing = new ArrayList<>();
+        if (isBlank(address)) missing.add("address");
+        if (isBlank(country)) missing.add("country");
+        if (isBlank(branch)) missing.add("branch");
+        if (isBlank(programme)) missing.add("programme");
+        if (isBlank(intake)) missing.add("intake");
+        if (isBlank(studyMode)) missing.add("study mode");
+        return missing;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    // Marks the application as submitted.
+    public void submit(boolean privacyNoticeAccepted, boolean guardianConsent) {
+        this.status = "SUBMITTED";
+        this.privacyNoticeAccepted = privacyNoticeAccepted;
+        this.guardianConsent = guardianConsent;
+        this.submittedAt = Instant.now();
     }
     // Set timestamps automatically before the first database save.
     @PrePersist
@@ -128,6 +166,10 @@ public class Application {
 
     public String getStudyMode() { return studyMode; }
     public void setStudyMode(String studyMode) { this.studyMode = studyMode; }
+
+    public Instant getSubmittedAt() { return submittedAt; }
+    public boolean isPrivacyNoticeAccepted() { return privacyNoticeAccepted; }
+    public boolean isGuardianConsent() { return guardianConsent; }
 
     // Returns the application creation time.
     public Instant getCreatedAt() {
