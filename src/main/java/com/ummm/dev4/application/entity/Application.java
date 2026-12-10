@@ -63,6 +63,10 @@ public class Application {
     @Column(name = "guardian_consent", nullable = false)
     private boolean guardianConsent;
 
+    // True once an offer is issued; the details can no longer be edited (FR-APP-12).
+    @Column(name = "details_locked", nullable = false)
+    private boolean detailsLocked;
+
     // Records when the application was last updated.
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -100,6 +104,13 @@ public class Application {
         this.guardianConsent = guardianConsent;
         this.submittedAt = Instant.now();
     }
+
+    // Locks the details after an offer is issued.
+    public void lockDetails() {
+        this.detailsLocked = true;
+    }
+
+
     // Set timestamps automatically before the first database save.
     @PrePersist
     protected void onCreate() {
@@ -180,4 +191,6 @@ public class Application {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public boolean isDetailsLocked() { return detailsLocked; }
 }

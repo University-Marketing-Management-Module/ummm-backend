@@ -166,8 +166,13 @@ public class ApplicationService {
         );
     }
 
-    // Accepts either a link token or an OTP token (the request DTOs ensure exactly one).
-    private void verifyAccess(String refNo, String linkToken, String otpToken) {
+    // Accepts either a link token or an OTP token. No token at all is rejected.
+    // Package-private so ApplicationDetailsService can reuse it.
+    void verifyAccess(String refNo, String linkToken, String otpToken) {
+        if (!hasText(linkToken) && !hasText(otpToken)) {
+            throw invalidToken();
+        }
+
         boolean allowed = hasText(linkToken)
                 ? isValidLinkToken(refNo, linkToken)
                 : isValidOtpToken(refNo, otpToken);
