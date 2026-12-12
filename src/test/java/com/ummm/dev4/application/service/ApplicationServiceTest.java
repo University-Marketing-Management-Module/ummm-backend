@@ -1,5 +1,10 @@
 package com.ummm.dev4.application.service;
 
+import com.ummm.dev1.identity.api.LinkTokenApi;
+import com.ummm.dev1.identity.api.OtpApi;
+import com.ummm.dev1.identity.api.TokenPurposes;
+import com.ummm.dev2.enquiry.api.EnquiryApi;
+import com.ummm.dev4.application.dto.ApplicationPrefillResponse;
 import com.ummm.dev4.application.dto.ApplicationStartRequest;
 import com.ummm.dev4.application.dto.ApplicationStartResponse;
 import com.ummm.dev4.application.entity.Application;
@@ -23,57 +28,130 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class ApplicationServiceTest {
 
-    @Mock
-    private ApplicationRepository applicationRepository;
+    private static final String REF = "ENQ-TEST-001";
 
-    @Mock
-    private AuditApi auditApi;
+    @Mock private ApplicationRepository applicationRepository;
+    @Mock private AuditApi auditApi;
+    @Mock private LinkTokenApi linkTokenApi;
+    @Mock private OtpApi otpApi;
+    @Mock private EnquiryApi enquiryApi;
+    @Mock private ApplicationPrefillService prefillService;
 
     @InjectMocks
     private ApplicationService applicationService;
 
-    @Test
-    void shouldCreateDraftApplicationForNewEnquiry() {
+    private static ApplicationStartRequest linkRequest() {
+        return new ApplicationStartRequest(REF, "link-1", null);
+    }
 
-        // NOTE: token validation is not implemented yet (waiting for DEV01).
-        ApplicationStartRequest request =
-                new ApplicationStartRequest("ENQ-TEST-001", null, "otp-test");
+    private static ApplicationStartRequest otpRequest() {
+        return new ApplicationStartRequest(REF, null, "otp-1");
+    }
 
-        when(applicationRepository.findByRefNo("ENQ-TEST-001"))
-                .thenReturn(Optional.empty());
+    private void validLinkToken() {
+        when(linkTokenApi.validate("link-1", TokenPurposes.APPLICATION_LINK))
+                .thenReturn(Optional.of(
+                        new LinkTokenApi.LinkTokenInfo(REF, TokenPurposes.APPLICATION_LINK)));
+    }
+
+    private void newApplicationWillBeSaved(ApplicationPrefillResponse prefill) {
+        when(prefillService.prefill(REF)).thenReturn(prefill);
+        when(applicationRepository.findByRefNo(REF)).thenReturn(Optional.empty());
         when(applicationRepository.save(any(Application.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
-        ApplicationStartResponse response = applicationService.startApplication(request);
+    @Test
+    void shouldCreateDraftWithValidLinkToken() {
+        validLinkToken();
+        ApplicationPrefillResponse prefill = mock(ApplicationPrefillResponse.class);
+        newApplicationWillBeSaved(prefill);
 
-        assertEquals("ENQ-TEST-001", response.refNo());
+        ApplicationStartResponse response = applicationService.startApplication(linkRequest());
+
+        assertEquals(REF, response.refNo());
         assertEquals("DRAFT", response.status());
         assertEquals("NOT_STARTED", response.documentStatus());
-
+        assertSame(prefill, response.prefill());
         verify(applicationRepository).save(any(Application.class));
         verify(auditApi).log("SYSTEM", "APPLICATION_CREATED", "APPLICATION",
-                "ENQ-TEST-001", "Application draft created");
+                REF, "Application draft created");
+    }
+
+    @Test
+    void shouldCreateDraftWhenOtpTargetMatchesEnquiryEmail() {
+        when(otpApi.validate("otp-1", TokenPurposes.START_APPLICATION))
+                .thenReturn(Optional.of(new OtpApi.OtpTokenInfo(
+                        "EMAIL", "Sample.Applicant@example.com",
+                        TokenPurposes.START_APPLICATION)));
+        when(enquiryApi.contact(REF)).thenReturn(new EnquiryApi.ContactDto(
+                "sample.applicant@example.com", "+94770000000", "EMAIL",
+                null, null, true, false, false));
+        newApplicationWillBeSaved(mock(ApplicationPrefillResponse.class));
+
+        ApplicationStartResponse response = applicationService.startApplication(otpRequest());
+
+        assertEquals("DRAFT", response.status());
+        verify(applicationRepository).save(any(Application.class));
+    }
+
+    @Test
+    void shouldRejectInvalidLinkToken() {
+        when(linkTokenApi.validate("link-1", TokenPurposes.APPLICATION_LINK))
+                .thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> applicationService.startApplication(linkRequest()));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        verifyNoInteractions(prefillService, auditApi);
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectLinkTokenIssuedForAnotherEnquiry() {
+        when(linkTokenApi.validate("link-1", TokenPurposes.APPLICATION_LINK))
+                .thenReturn(Optional.of(new LinkTokenApi.LinkTokenInfo(
+                        "ENQ-OTHER", TokenPurposes.APPLICATION_LINK)));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> applicationService.startApplication(linkRequest()));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        verifyNoInteractions(prefillService, auditApi);
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectOtpTokenForAnotherContact() {
+        when(otpApi.validate("otp-1", TokenPurposes.START_APPLICATION))
+                .thenReturn(Optional.of(new OtpApi.OtpTokenInfo(
+                        "EMAIL", "someone.else@example.com",
+                        TokenPurposes.START_APPLICATION)));
+        when(enquiryApi.contact(REF)).thenReturn(new EnquiryApi.ContactDto(
+                "sample.applicant@example.com", "+94770000000", "EMAIL",
+                null, null, true, false, false));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> applicationService.startApplication(otpRequest()));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        verifyNoInteractions(prefillService, auditApi);
+        verify(applicationRepository, never()).save(any());
     }
 
     @Test
     void shouldNotCreateDuplicateApplication() {
+        validLinkToken();
+        when(applicationRepository.findByRefNo(REF))
+                .thenReturn(Optional.of(new Application(REF)));
 
-        ApplicationStartRequest request =
-                new ApplicationStartRequest("ENQ-TEST-001", null, "otp-test");
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> applicationService.startApplication(linkRequest()));
 
-        when(applicationRepository.findByRefNo("ENQ-TEST-001"))
-                .thenReturn(Optional.of(new Application("ENQ-TEST-001")));
-
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> applicationService.startApplication(request)
-        );
-
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        assertEquals("An application already exists for this enquiry.",
-                exception.getReason());
-
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals("An application already exists for this enquiry.", ex.getReason());
         verify(applicationRepository, never()).save(any());
-        verify(auditApi, never()).log(any(), any(), any(), any(), any());
+        verifyNoInteractions(auditApi);
     }
 }

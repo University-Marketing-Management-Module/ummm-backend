@@ -1,0 +1,20 @@
+
+Subject: Application Follow-up Reminder - IIT
+
+Dear {{applicantName}},
+
+This is a friendly reminder regarding your application to the Informatics Institute of Technology (IIT).
+
+Application Reference: {{applicationReference}}
+
+Pending Action: {{pendingAction}}
+
+Due Date: {{dueDate}}
+
+Please complete the required action by the mentioned date to avoid delays in processing your application.
+
+If you have already completed this action, please disregard this reminder.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

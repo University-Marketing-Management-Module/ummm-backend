@@ -1,0 +1,24 @@
+
+Subject: Offer of Admission - Informatics Institute of Technology (IIT)
+
+Dear {{applicantName}},
+
+Congratulations!
+
+We are pleased to inform you that you have received an offer of admission to the Informatics Institute of Technology (IIT).
+
+Application Reference: {{applicationReference}}
+
+Programme: {{programmeName}}
+
+Offer Type: {{offerType}}
+
+Offer Expiry Date: {{expiryDate}}
+
+Please log in to the application portal to review your offer and follow the instructions to accept it.
+
+We congratulate you on this achievement and look forward to welcoming you to IIT.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)
