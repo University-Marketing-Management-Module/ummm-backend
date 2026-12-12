@@ -1,11 +1,15 @@
 package com.ummm.dev5.routing.repository;
 
 import com.ummm.dev5.routing.entity.GroupMember;
+import com.ummm.dev5.routing.enums.GroupMemberRole;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-/** Database access for group_member. Used by GroupService. */
+/** Database access for group_member. Used by GroupService and AssignmentService. */
 public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> {
 
     /** Members of one group, in the order they were added. */
@@ -16,4 +20,15 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
 
     /** Is this person already in this group? */
     boolean existsByGroupIdAndStaffId(Long groupId, Long staffId);
+
+    /** Active people of the given role in the given groups. Used by AssignmentService (T2) to find who can get an enquiry. */
+    List<GroupMember> findByGroupIdInAndActiveTrueAndMemberRole(Collection<Long> groupIds, GroupMemberRole memberRole);
+
+    /**
+     * Adds 1 to the workload counter of a person in EVERY group they belong to (one SQL statement,
+     * so two assignments at the same time cannot overwrite each other). Used by AssignmentService (T2).
+     */
+    @Modifying
+    @Query("update GroupMember m set m.currentEnquiryCount = m.currentEnquiryCount + 1 where m.staffId = :staffId")
+    int incrementWorkload(@Param("staffId") Long staffId);
 }

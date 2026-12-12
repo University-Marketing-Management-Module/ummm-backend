@@ -4,6 +4,7 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/ummm}
     username: ${DB_USER:ummm}
     password: ${DB_PASSWORD:ummm}
+
   jpa:
     hibernate.ddl-auto: validate      # schema comes from Flyway only
     open-in-view: false
