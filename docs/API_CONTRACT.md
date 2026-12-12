@@ -122,6 +122,7 @@ Single source of truth. Change only by pull request approved by the owner of the
 | POST | `/applications/{id}/documents` | owner | upload or mark Upload Later (multipart) |
 | PUT | `/documents/{docId}` | owner | replacement upload |
 | PATCH | `/documents/{docId}/verification` | DOCUMENT_VERIFY | {status VERIFIED|UNCLEAR,remarks}; UNCLEAR publishes DocumentRejected |
+| GET | `/documents/{docId}/file` | owner, staff | download the stored file |
 | GET | `/applications/{id}/payment` | owner, staff | payment status + option |
 | POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
 | POST | `/payments/webhook` | signed, no JWT | payment result from provider |
