@@ -150,3 +150,18 @@ Single source of truth. Change only by pull request approved by the owner of the
 | POST | `/registration/start` | internal | called by Dev4 when payment PAID |
 | PATCH | `/registration/{applicationId}` | REGISTRATION_MANAGE | physical docs verified, IIT ID, partner ID |
 | GET | `/registration, /students/{applicationId}` | REGISTRATION_MANAGE | registration + student status |
+
+## Guest access to the application flow
+
+These endpoints need no login. The application module checks the otpToken or link token itself, and rejects a request with neither.
+Token locations: request body (start, submit) or the `X-Otp-Token` / `X-Link-Token` headers (read, edit, documents).
+Staff with a JWT also work.
+
+| Method | Path |
+|---|---|
+| POST | `/api/v1/applications`, `/api/v1/applications/{id}/submit`, `/api/v1/applications/{id}/documents` |
+| GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
+| PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
+
+Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
+New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.

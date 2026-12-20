@@ -70,6 +70,14 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/v1/enquiries").permitAll() // public enquiry submission (check API_CONTRACT.md)
+                    // Guest access to the application flow: the application module checks the otpToken or link token itself
+                    // (request body, X-Otp-Token or X-Link-Token). Staff with a JWT still work. The document verification
+                    // endpoint (PATCH /api/v1/documents/*/verification) is deliberately NOT listed: it stays protected.
+                    .requestMatchers(HttpMethod.POST, "/api/v1/applications", "/api/v1/applications/*/submit",
+                            "/api/v1/applications/*/documents").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/applications/*", "/api/v1/applications/*/documents",
+                            "/api/v1/documents/*/file").permitAll()
+                    .requestMatchers(HttpMethod.PUT, "/api/v1/applications/*", "/api/v1/documents/*").permitAll()
                     .requestMatchers(PUBLIC).permitAll()
                     .anyRequest().authenticated())
             .exceptionHandling(e -> e
