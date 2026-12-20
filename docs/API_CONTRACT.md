@@ -165,3 +165,14 @@ Staff with a JWT also work.
 
 Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
 New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
+
+## Dev1: password self-service
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/me/change-password` | signed in | `{oldPassword, newPassword, otpToken}`; otpToken purpose `CHANGE_PASSWORD` for the account's own email; 204 |
+| POST | `/api/v1/auth/forgot-password` | public | `{email}`; always 204 so emails cannot be probed |
+| POST | `/api/v1/auth/reset-password` | public | `{email, newPassword, otpToken}`; otpToken purpose `PASSWORD_RESET` for that email; 204 |
+
+Password rule: at least 8 characters with a letter and a digit. No endpoint changes a registered email or phone number (FR-ACC-04).
+Known limit until the real OTP service: a verified otpToken can be reused until it expires.
