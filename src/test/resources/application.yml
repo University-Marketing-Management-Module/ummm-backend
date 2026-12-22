@@ -1,5 +1,0 @@
-ummm:
-  iit:
-    mock-enabled: false
-jwt:
-  secret: "change-this-to-a-very-long-test-secret-key-at-least-32-chars"

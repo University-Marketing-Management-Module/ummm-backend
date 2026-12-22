@@ -10,6 +10,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -19,6 +22,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 /**
  * Local WireMock server simulating the external IIT course API on port 9090 by default.
  * Purpose: unblocks local development and Sprint 1 integration without waiting on the external IIT endpoint.
+ * Shares a reference-counted WireMock instance per port so multiple Spring test contexts in one JVM do not collide.
  * Disable by setting {@code ummm.iit.mock-enabled=false} when connecting to the real IIT API.
  * Callers: Spring Boot lifecycle; stub definitions also reused by catalog tests. FR-CFG-01, FR-PORT-01, FR-PORT-02, FR-APP-07, FR-PAY-04.
  */
@@ -27,10 +31,23 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 public class IitMockConfig {
 
     private static final Logger log = LoggerFactory.getLogger(IitMockConfig.class);
+    private static final Object LOCK = new Object();
+    private static final Map<Integer, SharedServer> SHARED_SERVERS = new HashMap<>();
+
+    private static final class SharedServer {
+        final WireMockServer server;
+        int refCount;
+
+        SharedServer(WireMockServer server) {
+            this.server = server;
+            this.refCount = 1;
+        }
+    }
 
     private final int port;
     private final String apiKey;
     private WireMockServer wireMockServer;
+    private int boundPort = -1;
 
     /**
      * Configures the WireMock server port and expected IIT API key.
@@ -44,27 +61,68 @@ public class IitMockConfig {
     }
 
     /**
-     * Starts the WireMock server and registers all IIT course stubs.
+     * Starts the WireMock server (or attaches to an already-running instance on the same port) and registers IIT stubs.
      * Callers: Spring lifecycle after bean construction. FR-CFG-01.
      */
     @PostConstruct
     public void start() {
-        wireMockServer = new WireMockServer(WireMockConfiguration.options().port(port));
-        wireMockServer.start();
-        registerStubs(wireMockServer, apiKey);
-        log.info("Started WireMock IIT stub server on port {}", wireMockServer.port());
+        synchronized (LOCK) {
+            if (boundPort >= 0) {
+                return;
+            }
+            if (port > 0) {
+                SharedServer existing = SHARED_SERVERS.get(port);
+                if (existing != null && existing.server.isRunning()) {
+                    existing.refCount++;
+                    wireMockServer = existing.server;
+                    boundPort = port;
+                    log.info("Reusing running WireMock IIT stub server on port {} (refs={})", port, existing.refCount);
+                    return;
+                }
+            }
+            WireMockServer server = new WireMockServer(WireMockConfiguration.options().port(port));
+            server.start();
+            registerStubs(server, apiKey);
+            int actualPort = server.port();
+            SHARED_SERVERS.put(actualPort, new SharedServer(server));
+            wireMockServer = server;
+            boundPort = actualPort;
+            log.info("Started WireMock IIT stub server on port {}", actualPort);
+        }
     }
 
     /**
-     * Stops the WireMock server cleanly on application shutdown.
+     * Releases this instance's reference to the WireMock server, stopping it when the last context shuts down.
      * Callers: Spring lifecycle before context close. FR-CFG-01.
      */
     @PreDestroy
     public void stop() {
-        if (wireMockServer != null && wireMockServer.isRunning()) {
-            wireMockServer.stop();
-            log.info("Stopped WireMock IIT stub server");
+        synchronized (LOCK) {
+            if (boundPort < 0) {
+                return;
+            }
+            SharedServer shared = SHARED_SERVERS.get(boundPort);
+            if (shared != null) {
+                shared.refCount--;
+                if (shared.refCount <= 0) {
+                    SHARED_SERVERS.remove(boundPort);
+                    if (shared.server.isRunning()) {
+                        shared.server.stop();
+                        log.info("Stopped WireMock IIT stub server on port {}", boundPort);
+                    }
+                }
+            }
+            wireMockServer = null;
+            boundPort = -1;
         }
+    }
+
+    int getBoundPort() {
+        return boundPort;
+    }
+
+    boolean isRunning() {
+        return wireMockServer != null && wireMockServer.isRunning();
     }
 
     /**
