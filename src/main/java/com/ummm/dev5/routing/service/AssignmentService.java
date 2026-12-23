@@ -38,8 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AssignmentService {
 
-    private static final String ENTITY = "ENQUIRY";
-    private static final String SYSTEM = "system";   // actor name for automatic actions
+    private static final String ENTITY = AuditEntity.ENQUIRY;
+    private static final String SYSTEM = CurrentActor.SYSTEM;   // actor name for automatic actions
 
     private final AssignmentRepository assignments;
     private final AssignmentHistoryRepository historyRepo;
@@ -80,7 +80,7 @@ public class AssignmentService {
 
         GroupMember chosen = pickLeastLoaded(programme);
         if (chosen == null) {
-            audit.log(SYSTEM, "ENQUIRY_UNASSIGNED", ENTITY, ref,
+            audit.log(SYSTEM, AuditAction.ENQUIRY_UNASSIGNED, ENTITY, ref,
                     "No active counsellor handles programme '" + programme + "'");
             return null;
         }
@@ -103,7 +103,7 @@ public class AssignmentService {
 
         members.incrementWorkload(chosen.getStaffId());
 
-        audit.log(SYSTEM, "ENQUIRY_AUTO_ASSIGNED", ENTITY, ref,
+        audit.log(SYSTEM, AuditAction.ENQUIRY_AUTO_ASSIGNED, ENTITY, ref,
                 "counsellorId=" + chosen.getStaffId() + ", groupId=" + chosen.getGroupId() + ", programme=" + programme);
         events.publishEvent(new Events.EnquiryAssigned(ref, chosen.getStaffId()));
         return chosen.getStaffId();
@@ -175,11 +175,11 @@ public class AssignmentService {
 
         // Audit + event (Dev3 listens to both events to notify people)
         if (oldCounsellorId == null) {
-            audit.log(actor, "ENQUIRY_MANUALLY_ASSIGNED", ENTITY, ref,
+            audit.log(actor, AuditAction.ENQUIRY_MANUALLY_ASSIGNED, ENTITY, ref,
                     "counsellorId=" + newCounsellorId + ", reason=" + why);
             events.publishEvent(new Events.EnquiryAssigned(ref, newCounsellorId));
         } else {
-            audit.log(actor, "ENQUIRY_REASSIGNED", ENTITY, ref,
+            audit.log(actor, AuditAction.ENQUIRY_REASSIGNED, ENTITY, ref,
                     "from=" + oldCounsellorId + ", to=" + newCounsellorId + ", reason=" + why);
             events.publishEvent(new Events.Reassigned(ref, oldCounsellorId, newCounsellorId));
         }

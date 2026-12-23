@@ -36,7 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class GroupService {
 
-    private static final String ENTITY = "COUNSELLOR_GROUP";
+    private static final String ENTITY = AuditEntity.COUNSELLOR_GROUP;
 
     private final CounsellorGroupRepository groups;
     private final GroupMemberRepository members;
@@ -83,7 +83,7 @@ public class GroupService {
             syncMembers(saved.getId(), req.members());
         }
 
-        audit.log(CurrentActor.name(), "GROUP_CREATED", ENTITY, String.valueOf(saved.getId()),
+        audit.log(CurrentActor.name(), AuditAction.GROUP_CREATED, ENTITY, String.valueOf(saved.getId()),
                 "name=" + saved.getName() + ", courseGroups=" + saved.getCourseGroupIds());
         return build(saved);
     }
@@ -107,7 +107,7 @@ public class GroupService {
             syncMembers(id, req.members());
         }
 
-        audit.log(CurrentActor.name(), "GROUP_UPDATED", ENTITY, String.valueOf(saved.getId()),
+        audit.log(CurrentActor.name(), AuditAction.GROUP_UPDATED, ENTITY, String.valueOf(saved.getId()),
                 "name=" + saved.getName() + ", active=" + saved.isActive() + ", courseGroups=" + saved.getCourseGroupIds());
         return build(saved);
     }
@@ -126,7 +126,7 @@ public class GroupService {
         m.setMemberRole(roleOf(req));
         members.save(m);
 
-        audit.log(CurrentActor.name(), "GROUP_MEMBER_ADDED", ENTITY, String.valueOf(groupId),
+        audit.log(CurrentActor.name(), AuditAction.GROUP_MEMBER_ADDED, ENTITY, String.valueOf(groupId),
                 "staffId=" + req.staffId() + ", role=" + roleOf(req));
         return build(g);
     }
