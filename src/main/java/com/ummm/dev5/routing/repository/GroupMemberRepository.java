@@ -24,6 +24,10 @@ public interface GroupMemberRepository extends JpaRepository<GroupMember, Long> 
     /** Active people of the given role in the given groups. Used by AssignmentService (T2) to find who can get an enquiry. */
     List<GroupMember> findByGroupIdInAndActiveTrueAndMemberRole(Collection<Long> groupIds, GroupMemberRole memberRole);
 
+    /** NEW (T4): every ACTIVE member of every group. Used by the workload view (GET /workload). */
+    List<GroupMember> findByActiveTrue();
+
+
     /**
      * Adds 1 to the workload counter of a person in EVERY group they belong to (one SQL statement,
      * so two assignments at the same time cannot overwrite each other). Used by AssignmentService (T2).
