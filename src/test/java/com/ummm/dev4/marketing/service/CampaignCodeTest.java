@@ -33,6 +33,21 @@ class CampaignCodeTest {
         assertNull(CampaignCode.normalize("AB&C"));
     }
 
+    // A code is generated from a name; the result is always a valid code.
+    @Test
+    void generatesCodeFromName() {
+        assertEquals("OPEN-DAY-2027", CampaignCode.fromName("Open Day 2027!"));
+        assertEquals("FB-AD-01", CampaignCode.fromName("  fb  ad / 01 "));
+        assertEquals("CMP", CampaignCode.fromName("!!!"));
+        assertEquals("CMP", CampaignCode.fromName(null));
+        assertEquals("CMP-A", CampaignCode.fromName("a"));
+        String longName = CampaignCode.fromName("An extremely long campaign name that goes on and on");
+        assertTrue(longName.length() <= 24);
+        assertTrue(CampaignCode.isValid(longName));
+        assertFalse(longName.endsWith("-"));
+    }
+
+
     // Missing or blank input is invalid.
     @Test
     void rejectsNullAndBlank() {
