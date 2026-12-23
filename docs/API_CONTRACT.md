@@ -31,7 +31,7 @@ Single source of truth. Change only by pull request approved by the owner of the
 | EnquiryApi | `com.ummm.dev2.enquiry.api` | Dev2 | get(refNo); contact(refNo); search(filter,page); createByStaff(request); updateStatus(refNo,status); statistics(groupBy) | enquiry DTOs, counts |
 | ApplicationApi | `com.ummm.dev4.application.api` | Dev4 | get(applicationId); byRefNo(refNo); updateStatus(applicationId,status); reviewQueue(page) | application DTOs |
 | PaymentApi | `com.ummm.dev4.payment.api` | Dev4 | status(applicationId) | NOT_PAID | PENDING | PAID |
-| SourceApi | `com.ummm.dev4.marketing.api` | Dev4 | sources(); events(); campaign(code) | source, event, campaign DTOs |
+| SourceApi | `com.ummm.dev4.marketing.api` | Dev4 | sources(); events(); campaigns(); campaign(code) | source, event, campaign DTOs |
 | AssignmentApi | `com.ummm.dev5.routing.api` | Dev5 | autoAssign(refNo, programmeCode); getAssignee(refNo) | counsellor id |
 | FlagApi | `com.ummm.dev5.routing.api` | Dev5 | raise(refNo, otherRefNo, reason) | flag id |
 | RegistrationApi | `com.ummm.dev5.registration.api` | Dev5 | start(applicationId) | registration id |

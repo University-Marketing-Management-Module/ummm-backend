@@ -9,5 +9,7 @@ public interface SourceApi {
     record CampaignDto(String code, String name) {}
     List<String> sources();
     List<EventDto> events();
+    /** Active campaigns, A to Z, for the enquiry form dropdown. */
+    List<CampaignDto> campaigns();
     CampaignDto campaign(String code);
 }
