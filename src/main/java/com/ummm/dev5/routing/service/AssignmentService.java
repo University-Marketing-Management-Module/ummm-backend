@@ -2,6 +2,7 @@ package com.ummm.dev5.routing.service;
 
 import com.ummm.dev5.audit.api.AuditApi;
 import com.ummm.dev5.routing.dto.AssignmentHistoryResponse;
+import com.ummm.dev5.routing.dto.AssignmentResponse;
 import com.ummm.dev5.routing.entity.Assignment;
 import com.ummm.dev5.routing.entity.AssignmentHistory;
 import com.ummm.dev5.routing.entity.CounsellorGroup;
@@ -16,6 +17,7 @@ import com.ummm.dev5.routing.repository.CounsellorGroupRepository;
 import com.ummm.dev5.routing.repository.CourseGroupRepository;
 import com.ummm.dev5.routing.repository.GroupMemberRepository;
 import com.ummm.shared.events.Events;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -27,10 +29,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Automatic assignment of enquiries to counsellors (T2) and the assignment history (T5).
+ * Automatic assignment of enquiries to counsellors (T2), manual override (T3) and the assignment history (T5).
  * Callers: AssignmentApiImpl (used by Dev2 when a visitor chooses "I need a counsellor") and AssignmentController.
- * Rule: find the active counsellor groups that handle the programme, then give the enquiry to the
+ * Auto rule: find the active counsellor groups that handle the programme, then give the enquiry to the
  * active COUNSELLOR with the fewest current enquiries (ties: lowest staff id). RTE-01, RTE-02, RTE-14.
+ * Manual rule: the Marketing Head picks the person and must give a reason. RTE-03.
  */
 @Service
 public class AssignmentService {
@@ -106,6 +109,83 @@ public class AssignmentService {
         return chosen.getStaffId();
     }
 
+    /**
+     * NEW (T3) Manual override: the Marketing Head gives an enquiry to a chosen person. RTE-03.
+     * Called by AssignmentController (PUT /assignments/{refNo}, needs ASSIGN_OVERRIDE).
+     * Works in two situations:
+     *   1. The enquiry already has a counsellor  -> it is MOVED (old person's workload -1, new person's +1,
+     *      Reassigned event).
+     *   2. The enquiry has nobody yet (for example auto-assign found no matching group) -> it is assigned
+     *      for the first time (new person's workload +1, EnquiryAssigned event).
+     * Rules (each breaks with IllegalArgumentException = HTTP 400):
+     *   - reason is mandatory;
+     *   - the new person must be an ACTIVE member of at least one counsellor group
+     *     (a counsellor OR a marketing officer: the Marketing Head may choose either);
+     *   - the new person must not already be the assignee.
+     * Every change is saved in assignment_history (type MANUAL, with the reason) and in the audit log.
+     */
+    @Transactional
+    public AssignmentResponse reassign(String refNo, Long newCounsellorId, String reason) {
+        String ref = requireText(refNo, "refNo");
+        if (newCounsellorId == null) {
+            throw new IllegalArgumentException("counsellorId is required");
+        }
+        String why = requireText(reason, "reason");               // mandatory for manual changes
+
+        // The chosen person must exist as an active group member (we have no other staff list inside this module)
+        List<GroupMember> memberships = members.findByStaffIdAndActiveTrueOrderByIdAsc(newCounsellorId);
+        if (memberships.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Staff member " + newCounsellorId + " is not an active member of any counsellor group");
+        }
+
+        String actor = CurrentActor.name();                        // logged-in staff username (or "system" in tests)
+        Optional<Assignment> existing = assignments.findByRefNo(ref);
+        Long oldCounsellorId = existing.map(Assignment::getCounsellorId).orElse(null);   // null = not assigned yet
+
+        if (newCounsellorId.equals(oldCounsellorId)) {
+            throw new IllegalArgumentException("Enquiry " + ref + " is already assigned to staff member " + newCounsellorId);
+        }
+
+        // Update the current assignment, or create one when the enquiry had nobody
+        Assignment a = existing.orElseGet(Assignment::new);
+        a.setRefNo(ref);
+        a.setCounsellorId(newCounsellorId);
+        a.setGroupId(chooseGroup(existing, memberships));
+        a.setAssignmentType(AssignmentType.MANUAL);
+        a.setAssignedBy(actor);
+        a.setUpdatedAt(Instant.now());
+        assignments.save(a);
+
+        // History row (never edited or deleted afterwards). RTE-14
+        AssignmentHistory h = new AssignmentHistory();
+        h.setRefNo(ref);
+        h.setOldCounsellorId(oldCounsellorId);
+        h.setNewCounsellorId(newCounsellorId);
+        h.setChangeType(AssignmentType.MANUAL);
+        h.setChangedBy(actor);
+        h.setReason(why);
+        historyRepo.save(h);
+
+        // Workload counters: the old person has one enquiry less, the new person one more
+        if (oldCounsellorId != null) {
+            members.decrementWorkload(oldCounsellorId);
+        }
+        members.incrementWorkload(newCounsellorId);
+
+        // Audit + event (Dev3 listens to both events to notify people)
+        if (oldCounsellorId == null) {
+            audit.log(actor, "ENQUIRY_MANUALLY_ASSIGNED", ENTITY, ref,
+                    "counsellorId=" + newCounsellorId + ", reason=" + why);
+            events.publishEvent(new Events.EnquiryAssigned(ref, newCounsellorId));
+        } else {
+            audit.log(actor, "ENQUIRY_REASSIGNED", ENTITY, ref,
+                    "from=" + oldCounsellorId + ", to=" + newCounsellorId + ", reason=" + why);
+            events.publishEvent(new Events.Reassigned(ref, oldCounsellorId, newCounsellorId));
+        }
+        return AssignmentResponse.from(a);
+    }
+
     /** Staff id of the counsellor who has this enquiry, or null when it is not assigned. */
     @Transactional(readOnly = true)
     public Long getAssignee(String refNo) {
@@ -123,6 +203,18 @@ public class AssignmentService {
     }
 
     // ---------- helpers ----------
+
+    /**
+     * NEW (T3): which counsellor group to store on the assignment after a manual change.
+     * Keep the current group when the new person is also in it, otherwise use the first group they belong to.
+     */
+    private static Long chooseGroup(Optional<Assignment> existing, List<GroupMember> memberships) {
+        Long currentGroup = existing.map(Assignment::getGroupId).orElse(null);
+        if (currentGroup != null && memberships.stream().anyMatch(m -> currentGroup.equals(m.getGroupId()))) {
+            return currentGroup;
+        }
+        return memberships.get(0).getGroupId();
+    }
 
     /** Finds the group members who may get this programme and returns the one with the lowest workload. */
     private GroupMember pickLeastLoaded(String programme) {
