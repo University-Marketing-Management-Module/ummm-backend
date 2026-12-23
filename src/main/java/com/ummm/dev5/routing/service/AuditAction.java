@@ -16,4 +16,6 @@ public final class AuditAction {
     public static final String COURSE_GROUP_CREATED = "COURSE_GROUP_CREATED";
     public static final String COURSE_GROUP_UPDATED = "COURSE_GROUP_UPDATED";
     public static final String COURSE_GROUP_DELETED = "COURSE_GROUP_DELETED";
+    public static final String ENQUIRY_REJECTED = "ENQUIRY_REJECTED";
+    public static final String APPLICATION_REJECTED = "APPLICATION_REJECTED";
 }
