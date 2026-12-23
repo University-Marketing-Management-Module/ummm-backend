@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class CourseGroupService {
 
-    private static final String ENTITY = "COURSE_GROUP";
+    private static final String ENTITY = AuditEntity.COURSE_GROUP;
 
     private final CourseGroupRepository groups;
     private final CounsellorGroupRepository counsellorGroups;
@@ -53,7 +53,7 @@ public class CourseGroupService {
         replaceCourses(g, req.courses());
         CourseGroup saved = groups.save(g);
 
-        audit.log(CurrentActor.name(), "COURSE_GROUP_CREATED", ENTITY, String.valueOf(saved.getId()),
+        audit.log(CurrentActor.name(), AuditAction.COURSE_GROUP_CREATED, ENTITY, String.valueOf(saved.getId()),
                 "name=" + saved.getName() + ", courses=" + saved.getCourses().size());
         return toResponse(saved);
     }
@@ -74,7 +74,7 @@ public class CourseGroupService {
         g.setUpdatedAt(Instant.now());
         CourseGroup saved = groups.save(g);
 
-        audit.log(CurrentActor.name(), "COURSE_GROUP_UPDATED", ENTITY, String.valueOf(saved.getId()),
+        audit.log(CurrentActor.name(), AuditAction.COURSE_GROUP_UPDATED, ENTITY, String.valueOf(saved.getId()),
                 "name=" + saved.getName() + ", active=" + saved.isActive() + ", courses=" + saved.getCourses().size());
         return toResponse(saved);
     }
@@ -89,7 +89,7 @@ public class CourseGroupService {
                     + " counsellor group(s). Remove it from them or deactivate it instead.");
         }
         groups.delete(g);
-        audit.log(CurrentActor.name(), "COURSE_GROUP_DELETED", ENTITY, String.valueOf(id), "name=" + g.getName());
+        audit.log(CurrentActor.name(), AuditAction.COURSE_GROUP_DELETED, ENTITY, String.valueOf(id), "name=" + g.getName());
     }
 
     // ---------- helpers ----------
