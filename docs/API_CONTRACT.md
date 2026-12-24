@@ -132,7 +132,9 @@ Single source of truth. Change only by pull request approved by the owner of the
 | PATCH | `/events/{id}/participants/{refNo}` | EVENT_MANAGE | {attended true or false} |
 | GET | `/sources` | any | source list for forms |
 | GET, POST, PUT | `/campaigns` | CAMPAIGN_MANAGE | campaigns + tracking code |
-| GET | `/dashboard/marketing` | REPORT_VIEW | enquiries, applications, students per campaign/event |
+| GET, POST | `/campaigns/{id}/metrics` | CAMPAIGN_MANAGE | spend and revenue rows {recordedOn, spend, revenue, note}; several rows per campaign are added up |
+| GET, POST | `/events/{id}/metrics` | EVENT_MANAGE | same, for an event |
+| GET | `/dashboard/marketing` | REPORT_VIEW | campaigns[{code, name, spend, revenue, roi, leads, costPerLead}], events[{name, spend, revenue, roi, registeredCount, attendedCount}]; leads and costPerLead are null until DEV02 counts enquiries per campaign |
 
 ## Dev5 - Assignment, audit, manager console, registration
 | Method | Path | Access | Request / response |
