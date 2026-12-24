@@ -8,12 +8,14 @@ import java.util.List;
 // A value that cannot be worked out yet is null and the screen shows "-":
 //   leads and costPerLead are null until the enquiry module can count enquiries per campaign (DEV02),
 //   roi is null when nothing was spent.
-public record MarketingDashboardResponse(List<CampaignRow> campaigns, List<EventRow> events) {
-
+// leadsAreDemo is true only when the app was started with the demo switch (ummm.marketing.demo-leads=true):
+// then leads are made-up sample numbers and the screen must say "demo data".
+public record MarketingDashboardResponse(List<CampaignRow> campaigns, List<EventRow> events, boolean leadsAreDemo) {
     public record CampaignRow(
             Long id,
             String code,
             String name,
+
             boolean active,
             BigDecimal spend,
             BigDecimal revenue,

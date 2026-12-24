@@ -35,7 +35,12 @@ class MarketingDashboardServiceTest {
     @Mock private PerformanceMetricRepository metricRepository;
 
     private MarketingDashboardService service() {
-        return new MarketingDashboardService(campaignRepository, eventRepository, participantRepository, metricRepository);
+        return service(false);
+    }
+
+    private MarketingDashboardService service(boolean demoLeads) {
+        return new MarketingDashboardService(campaignRepository, eventRepository, participantRepository,
+                metricRepository, demoLeads);
     }
 
     private static Campaign campaign(long id, String code, String name) {
@@ -150,5 +155,33 @@ class MarketingDashboardServiceTest {
 
         assertTrue(response.campaigns().isEmpty());
         assertTrue(response.events().isEmpty());
+    }
+
+
+    // Demo switch on: made-up leads appear, cost per lead is worked out from them, and the response says "demo".
+    // Campaign id 1: 20 + (1 % 7) * 5 = 25 leads, cost per lead 1000 / 25 = 40.00
+    @Test
+    void demoSwitchShowsSampleLeadsAndCostPerLead() {
+        stub(List.of(campaign(1L, "OPEN-DAY-2027", "Open Day")),
+                List.of(PerformanceMetric.forCampaign(1L, DAY, money("1000.00"), money("1500.00"), null)),
+                List.of(), List.of());
+
+        MarketingDashboardResponse response = service(true).marketing();
+        CampaignRow row = response.campaigns().get(0);
+
+        assertTrue(response.leadsAreDemo());
+        assertEquals(25L, row.leads());
+        assertEquals(money("40.00"), row.costPerLead());
+    }
+
+    // Demo switch off (the normal case): no made-up numbers, and the response does not say "demo".
+    @Test
+    void withoutDemoSwitchLeadsAreNotShown() {
+        stub(List.of(campaign(1L, "OPEN-DAY-2027", "Open Day")), List.of(), List.of(), List.of());
+
+        MarketingDashboardResponse response = service().marketing();
+
+        assertFalse(response.leadsAreDemo());
+        assertNull(response.campaigns().get(0).leads());
     }
 }
