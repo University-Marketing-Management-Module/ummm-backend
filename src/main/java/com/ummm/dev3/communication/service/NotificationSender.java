@@ -81,11 +81,11 @@ public class NotificationSender {
 
             return messageId;
 
-        } catch (RuntimeException exception) {
+        }   catch (RuntimeException exception) {
 
             messageLogService.saveMessageLog(
                     messageId, to, channel, templateCode,
-                    "FAILED", exception.getMessage());
+                    "FAILED", "Notification delivery failed");
 
             throw exception;
         }

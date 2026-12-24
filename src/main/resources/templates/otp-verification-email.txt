@@ -1,0 +1,19 @@
+Subject: Your IIT Verification Code
+
+Dear Applicant,
+
+You requested a verification code to {{purposeText}}.
+
+Your verification code is:
+
+{{otp}}
+
+This code will expire in {{validMinutes}} minutes.
+
+For your security, never share this code with anyone.
+
+If you did not request this verification code, please ignore this email.
+
+Best regards,  
+Admissions Team  
+Informatics Institute of Technology (IIT)

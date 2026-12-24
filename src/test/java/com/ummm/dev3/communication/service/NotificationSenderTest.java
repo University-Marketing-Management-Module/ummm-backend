@@ -186,7 +186,7 @@ class NotificationSenderTest {
                 eq("EMAIL"),
                 eq("application-received"),
                 eq("FAILED"),
-                eq("Email delivery failed")
+                eq("Notification delivery failed")
         );
     }
 
@@ -219,7 +219,95 @@ class NotificationSenderTest {
                 eq("EMAIL"),
                 eq("application-received"),
                 eq("FAILED"),
-                contains("Missing template parameter")
+                eq("Notification delivery failed")
         );
     }
+
+    @Test
+    void shouldNotStoreOtpInMessageLog() {
+
+        Map<String, Object> params = Map.of(
+                "otp", "123456",
+                "purposeText", "verify your account",
+                "validMinutes", 5
+        );
+
+        when(templateService.renderTemplate(
+                "otp-verification-email.txt", params))
+                .thenReturn(
+                        "Subject: Verification Code\nYour code is 123456."
+                );
+
+        String messageId = notificationSender.sendToConsole(
+                "student@example.com",
+                "EMAIL",
+                "otp-verification",
+                params
+        );
+
+        assertNotNull(messageId);
+
+        verify(messageLogService).saveMessageLog(
+                eq(messageId),
+                eq("student@example.com"),
+                eq("EMAIL"),
+                eq("otp-verification"),
+                eq("SENT"),
+                isNull()
+        );
+
+        verify(messageLogService, never()).saveMessageLog(
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString(),
+                contains("123456")
+        );
+    }
+
+    @Test
+    void shouldNotStoreTemporaryPasswordInMessageLog() {
+
+        Map<String, Object> params = Map.of(
+                "name", "John",
+                "email", "john@example.com",
+                "temporaryPassword", "TempPass123!",
+                "loginUrl", "https://example.com/login"
+        );
+
+        when(templateService.renderTemplate(
+                "applicant-credentials-email.txt", params))
+                .thenReturn(
+                        "Subject: Account Details\nTemporary Password: TempPass123!"
+                );
+
+        String messageId = notificationSender.sendToConsole(
+                "john@example.com",
+                "EMAIL",
+                "applicant-credentials",
+                params
+        );
+
+        assertNotNull(messageId);
+
+        verify(messageLogService).saveMessageLog(
+                eq(messageId),
+                eq("john@example.com"),
+                eq("EMAIL"),
+                eq("applicant-credentials"),
+                eq("SENT"),
+                isNull()
+        );
+
+        verify(messageLogService, never()).saveMessageLog(
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString(),
+                anyString(),
+                contains("TempPass123!")
+        );
+    }
+
 }
