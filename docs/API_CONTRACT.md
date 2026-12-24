@@ -31,7 +31,7 @@ Single source of truth. Change only by pull request approved by the owner of the
 | EnquiryApi | `com.ummm.dev2.enquiry.api` | Dev2 | get(refNo); contact(refNo); search(filter,page); createByStaff(request); updateStatus(refNo,status); statistics(groupBy) | enquiry DTOs, counts |
 | ApplicationApi | `com.ummm.dev4.application.api` | Dev4 | get(applicationId); byRefNo(refNo); updateStatus(applicationId,status); reviewQueue(page) | application DTOs |
 | PaymentApi | `com.ummm.dev4.payment.api` | Dev4 | status(applicationId) | NOT_PAID | PENDING | PAID |
-| SourceApi | `com.ummm.dev4.marketing.api` | Dev4 | sources(); events(); campaign(code) | source, event, campaign DTOs |
+| SourceApi | `com.ummm.dev4.marketing.api` | Dev4 | sources(); events(); campaigns(); campaign(code) | source, event, campaign DTOs |
 | AssignmentApi | `com.ummm.dev5.routing.api` | Dev5 | autoAssign(refNo, programmeCode); getAssignee(refNo) | counsellor id |
 | FlagApi | `com.ummm.dev5.routing.api` | Dev5 | raise(refNo, otherRefNo, reason) | flag id |
 | RegistrationApi | `com.ummm.dev5.registration.api` | Dev5 | start(applicationId) | registration id |
@@ -69,6 +69,61 @@ Single source of truth. Change only by pull request approved by the owner of the
 | GET, PUT | `/admin/forms, /admin/message-templates` | FORM_CONFIG, TEMPLATE_MANAGE | per source institution |
 | POST | `/recipients/resolve` | internal | {refNo,messageType} -> {to,channel,allowed,reason} |
 | GET, POST | `/admin/retention/archive, /admin/retention/restore/{id}` | RETENTION_MANAGE | view / restore archive |
+
+## Guest access to the application flow
+
+These endpoints need no login. The application module checks the otpToken or link token itself, and rejects a request with neither.
+Token locations: request body (start, submit) or the `X-Otp-Token` / `X-Link-Token` headers (read, edit, documents).
+Staff with a JWT also work.
+
+| Method | Path |
+|---|---|
+| POST | `/api/v1/applications`, `/api/v1/applications/{id}/submit`, `/api/v1/applications/{id}/documents` |
+| GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
+| PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
+| GET, PUT | `/api/v1/drafts/{refNo}` | guest with `X-Link-Token` (APPLICATION_LINK for that reference) or `X-Otp-Token` (START_APPLICATION for that enquiry's email or phone); staff with APPLICATION_REVIEW may read |
+
+Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
+New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
+
+## Dev1: password self-service
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/me/change-password` | signed in | `{oldPassword, newPassword, otpToken}`; otpToken purpose `CHANGE_PASSWORD` for the account's own email; 204 |
+| POST | `/api/v1/auth/forgot-password` | public | `{email}`; always 204 so emails cannot be probed |
+| POST | `/api/v1/auth/reset-password` | public | `{email, newPassword, otpToken}`; otpToken purpose `PASSWORD_RESET` for that email; 204 |
+
+Password rule: at least 8 characters with a letter and a digit. No endpoint changes a registered email or phone number (FR-ACC-04).
+Known limit until the real OTP service: a verified otpToken can be reused until it expires.
+
+## Rate limits (per client IP)
+
+Over the limit: 429 with code `TOO_MANY_REQUESTS`, the common error shape and a `Retry-After` header (seconds).
+
+| Rule | Requests | Default limit |
+|---|---|---|
+| auth | POST `/api/v1/auth/login`, `/auth/forgot-password`, `/auth/reset-password` (one shared counter) | 10 per minute |
+| otp-send | POST `/api/v1/otp/send` | 10 per 10 minutes |
+| otp-verify | POST `/api/v1/otp/verify` | 10 per minute |
+| public-forms | POST `/api/v1/enquiries`, `/enquiries/duplicate-check`, `/enquiries/status` | 20 per minute |
+
+Settings: `ummm.rate-limit.enabled`, `auth-per-minute`, `otp-send-per-ten-minutes`, `otp-verify-per-minute`, `public-form-per-minute`.
+Counters are in memory per instance and reset on restart. Behind a reverse proxy, set `server.forward-headers-strategy` so the real client IP is used.
+Per-email and per-phone OTP limits (resend cooldown, attempt limit) live in the OTP service.
+A module that adds a new public POST endpoint (for example the chatbot) asks Dev1 to add a rule.
+
+## Real OTP (ummm.otp.stub-enabled=false)
+
+- `POST /api/v1/otp/send` generates a random 6-digit code, stores only its hash, and delivers it through `NotificationApi.send` with the templates `otp-verification-email.txt` (EMAIL) and `otp-verification-sms.txt` (SMS). Template parameters: `otp`, `purposeText`, `validMinutes`.
+- A code expires after 10 minutes, works once, and locks after 5 wrong attempts. A new send replaces the previous code.
+- Limits per email or phone (a phone is compared by its last 9 digits): one send per 60 seconds, 5 sends per hour. Over the limit: 429.
+- If the message cannot be delivered: 503, and the code is cancelled so the person can try again at once.
+- Every failed verification returns the same message: `Invalid or expired OTP code`.
+- The otpToken returned by `/otp/verify` is still valid until it expires (30 minutes), even after use. Making the token itself single-use is a later task.
+- Settings: `ummm.otp.code-minutes`, `max-attempts`, `resend-cooldown-seconds`, `max-sends-per-hour`, `token-minutes`, `email-template`, `sms-template`.
+
+
 
 ## Dev2 - IIT course API, public portal, enquiry
 | Method | Path | Access | Request / response |
@@ -127,9 +182,16 @@ Single source of truth. Change only by pull request approved by the owner of the
 | POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
 | POST | `/payments/webhook` | signed, no JWT | payment result from provider |
 | GET, POST, PUT | `/events` | EVENT_MANAGE | events |
+| GET | `/sources` | public | optional `?cmp=CODE` -> {sources[{code,name}], events[{id,name}], campaigns[{code,name}], campaign}; `campaign` is the campaign of the code, or null |
+| GET, POST | `/events` | EVENT_MANAGE | list (latest first) / create {name, eventDate, location, description, programmeCodes[]} |
+| GET, PUT | `/events/{id}` | EVENT_MANAGE | one event with registeredCount and attendedCount / edit |
+| GET, POST | `/events/{id}/participants` | EVENT_MANAGE | list / register {refNo}; 409 if already registered |
+| PATCH | `/events/{id}/participants/{refNo}` | EVENT_MANAGE | {attended true or false} |
 | GET | `/sources` | any | source list for forms |
 | GET, POST, PUT | `/campaigns` | CAMPAIGN_MANAGE | campaigns + tracking code |
-| GET | `/dashboard/marketing` | REPORT_VIEW | enquiries, applications, students per campaign/event |
+| GET, POST | `/campaigns/{id}/metrics` | CAMPAIGN_MANAGE | spend and revenue rows {recordedOn, spend, revenue, note}; several rows per campaign are added up |
+| GET, POST | `/events/{id}/metrics` | EVENT_MANAGE | same, for an event |
+| GET | `/dashboard/marketing` | REPORT_VIEW | campaigns[{code, name, spend, revenue, roi, leads, costPerLead}], events[{name, spend, revenue, roi, registeredCount, attendedCount}]; leads and costPerLead are null until DEV02 counts enquiries per campaign |
 
 ## Dev5 - Assignment, audit, manager console, registration
 | Method | Path | Access | Request / response |
@@ -151,28 +213,3 @@ Single source of truth. Change only by pull request approved by the owner of the
 | PATCH | `/registration/{applicationId}` | REGISTRATION_MANAGE | physical docs verified, IIT ID, partner ID |
 | GET | `/registration, /students/{applicationId}` | REGISTRATION_MANAGE | registration + student status |
 | GET | `/course-config/iit-status` | COURSE_CONFIG_VIEW | {showBanner,lastFailureAt,reason} |
-## Guest access to the application flow
-
-These endpoints need no login. The application module checks the otpToken or link token itself, and rejects a request with neither.
-Token locations: request body (start, submit) or the `X-Otp-Token` / `X-Link-Token` headers (read, edit, documents).
-Staff with a JWT also work.
-
-| Method | Path |
-|---|---|
-| POST | `/api/v1/applications`, `/api/v1/applications/{id}/submit`, `/api/v1/applications/{id}/documents` |
-| GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
-| PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
-
-Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
-New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
-
-## Dev1: password self-service
-
-| Method | Path | Access | Notes |
-|---|---|---|---|
-| POST | `/api/v1/me/change-password` | signed in | `{oldPassword, newPassword, otpToken}`; otpToken purpose `CHANGE_PASSWORD` for the account's own email; 204 |
-| POST | `/api/v1/auth/forgot-password` | public | `{email}`; always 204 so emails cannot be probed |
-| POST | `/api/v1/auth/reset-password` | public | `{email, newPassword, otpToken}`; otpToken purpose `PASSWORD_RESET` for that email; 204 |
-
-Password rule: at least 8 characters with a letter and a digit. No endpoint changes a registered email or phone number (FR-ACC-04).
-Known limit until the real OTP service: a verified otpToken can be reused until it expires.
