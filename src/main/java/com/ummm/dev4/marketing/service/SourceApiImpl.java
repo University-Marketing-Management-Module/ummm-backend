@@ -3,6 +3,7 @@ package com.ummm.dev4.marketing.service;
 import com.ummm.dev4.marketing.api.SourceApi;
 import com.ummm.dev4.marketing.entity.Campaign;
 import com.ummm.dev4.marketing.repository.CampaignRepository;
+import com.ummm.dev4.marketing.repository.EventRepository;
 import com.ummm.shared.enums.SourceType;
 import org.springframework.stereotype.Service;
 
@@ -10,14 +11,16 @@ import java.util.Arrays;
 import java.util.List;
 
 // SourceApi for other modules.
-// sources(), campaigns() and campaign() are real. events() is still sample data until the event CRUD is built.
+// sources(), events(), campaigns() and campaign() all read real data.
 @Service
 public class SourceApiImpl implements SourceApi {
 
     private final CampaignRepository campaignRepository;
+    private final EventRepository eventRepository;
 
-    public SourceApiImpl(CampaignRepository campaignRepository) {
+    public SourceApiImpl(CampaignRepository campaignRepository, EventRepository eventRepository) {
         this.campaignRepository = campaignRepository;
+        this.eventRepository = eventRepository;
     }
 
     // The agreed enquiry sources, from the shared enum.
@@ -26,12 +29,12 @@ public class SourceApiImpl implements SourceApi {
         return Arrays.stream(SourceType.values()).map(Enum::name).toList();
     }
 
-    // Sample events (stub). TODO: read from the event table (event management story).
+    // The events staff created, latest date first, for the "which event?" list of staff-entered enquiries.
     @Override
     public List<EventDto> events() {
-        return List.of(
-                new EventDto(1L, "Sample Open Day"),
-                new EventDto(2L, "Sample Education Fair"));
+        return eventRepository.findAllByOrderByEventDateDescIdDesc().stream()
+                .map(e -> new EventDto(e.getId(), e.getName()))
+                .toList();
     }
 
     // Active campaigns, A to Z, for the enquiry form.
