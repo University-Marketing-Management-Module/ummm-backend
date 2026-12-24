@@ -212,4 +212,5 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | POST | `/registration/start` | internal | called by Dev4 when payment PAID |
 | PATCH | `/registration/{applicationId}` | REGISTRATION_MANAGE | physical docs verified, IIT ID, partner ID |
 | GET | `/registration, /students/{applicationId}` | REGISTRATION_MANAGE | registration + student status |
+| GET | `/course-config/iit-status` | COURSE_CONFIG_VIEW | {showBanner,lastFailureAt,reason} |
 
