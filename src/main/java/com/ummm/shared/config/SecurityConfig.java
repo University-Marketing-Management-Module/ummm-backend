@@ -77,6 +77,8 @@ public class SecurityConfig {
                             "/api/v1/applications/*/documents").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/v1/applications/*", "/api/v1/applications/*/documents",
                             "/api/v1/documents/*/file").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/v1/drafts/*").permitAll()
+                    .requestMatchers(HttpMethod.PUT, "/api/v1/drafts/*").permitAll()
                     .requestMatchers(HttpMethod.PUT, "/api/v1/applications/*", "/api/v1/documents/*").permitAll()
                     .requestMatchers(PUBLIC).permitAll()
                     .anyRequest().authenticated())
