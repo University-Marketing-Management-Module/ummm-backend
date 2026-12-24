@@ -70,6 +70,50 @@ Single source of truth. Change only by pull request approved by the owner of the
 | POST | `/recipients/resolve` | internal | {refNo,messageType} -> {to,channel,allowed,reason} |
 | GET, POST | `/admin/retention/archive, /admin/retention/restore/{id}` | RETENTION_MANAGE | view / restore archive |
 
+## Guest access to the application flow
+
+These endpoints need no login. The application module checks the otpToken or link token itself, and rejects a request with neither.
+Token locations: request body (start, submit) or the `X-Otp-Token` / `X-Link-Token` headers (read, edit, documents).
+Staff with a JWT also work.
+
+| Method | Path |
+|---|---|
+| POST | `/api/v1/applications`, `/api/v1/applications/{id}/submit`, `/api/v1/applications/{id}/documents` |
+| GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
+| PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
+| GET, PUT | `/api/v1/drafts/{refNo}` | guest with `X-Link-Token` (APPLICATION_LINK for that reference) or `X-Otp-Token` (START_APPLICATION for that enquiry's email or phone); staff with APPLICATION_REVIEW may read |
+
+Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
+New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
+
+## Dev1: password self-service
+
+| Method | Path | Access | Notes |
+|---|---|---|---|
+| POST | `/api/v1/me/change-password` | signed in | `{oldPassword, newPassword, otpToken}`; otpToken purpose `CHANGE_PASSWORD` for the account's own email; 204 |
+| POST | `/api/v1/auth/forgot-password` | public | `{email}`; always 204 so emails cannot be probed |
+| POST | `/api/v1/auth/reset-password` | public | `{email, newPassword, otpToken}`; otpToken purpose `PASSWORD_RESET` for that email; 204 |
+
+Password rule: at least 8 characters with a letter and a digit. No endpoint changes a registered email or phone number (FR-ACC-04).
+Known limit until the real OTP service: a verified otpToken can be reused until it expires.
+
+## Rate limits (per client IP)
+
+Over the limit: 429 with code `TOO_MANY_REQUESTS`, the common error shape and a `Retry-After` header (seconds).
+
+| Rule | Requests | Default limit |
+|---|---|---|
+| auth | POST `/api/v1/auth/login`, `/auth/forgot-password`, `/auth/reset-password` (one shared counter) | 10 per minute |
+| otp-send | POST `/api/v1/otp/send` | 10 per 10 minutes |
+| otp-verify | POST `/api/v1/otp/verify` | 10 per minute |
+| public-forms | POST `/api/v1/enquiries`, `/enquiries/duplicate-check`, `/enquiries/status` | 20 per minute |
+
+Settings: `ummm.rate-limit.enabled`, `auth-per-minute`, `otp-send-per-ten-minutes`, `otp-verify-per-minute`, `public-form-per-minute`.
+Counters are in memory per instance and reset on restart. Behind a reverse proxy, set `server.forward-headers-strategy` so the real client IP is used.
+Per-email and per-phone OTP limits (resend cooldown, attempt limit) live in the OTP service.
+A module that adds a new public POST endpoint (for example the chatbot) asks Dev1 to add a rule.
+
+
 ## Dev2 - IIT course API, public portal, enquiry
 | Method | Path | Access | Request / response |
 |---|---|---|---|
@@ -156,28 +200,3 @@ Single source of truth. Change only by pull request approved by the owner of the
 | PATCH | `/registration/{applicationId}` | REGISTRATION_MANAGE | physical docs verified, IIT ID, partner ID |
 | GET | `/registration, /students/{applicationId}` | REGISTRATION_MANAGE | registration + student status |
 
-## Guest access to the application flow
-
-These endpoints need no login. The application module checks the otpToken or link token itself, and rejects a request with neither.
-Token locations: request body (start, submit) or the `X-Otp-Token` / `X-Link-Token` headers (read, edit, documents).
-Staff with a JWT also work.
-
-| Method | Path |
-|---|---|
-| POST | `/api/v1/applications`, `/api/v1/applications/{id}/submit`, `/api/v1/applications/{id}/documents` |
-| GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
-| PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
-
-Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
-New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
-
-## Dev1: password self-service
-
-| Method | Path | Access | Notes |
-|---|---|---|---|
-| POST | `/api/v1/me/change-password` | signed in | `{oldPassword, newPassword, otpToken}`; otpToken purpose `CHANGE_PASSWORD` for the account's own email; 204 |
-| POST | `/api/v1/auth/forgot-password` | public | `{email}`; always 204 so emails cannot be probed |
-| POST | `/api/v1/auth/reset-password` | public | `{email, newPassword, otpToken}`; otpToken purpose `PASSWORD_RESET` for that email; 204 |
-
-Password rule: at least 8 characters with a letter and a digit. No endpoint changes a registered email or phone number (FR-ACC-04).
-Known limit until the real OTP service: a verified otpToken can be reused until it expires.
