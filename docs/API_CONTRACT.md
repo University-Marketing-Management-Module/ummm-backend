@@ -170,6 +170,8 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | GET | `/applications/{id}/payment` | owner, staff | payment status + option |
 | POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
 | POST | `/payments/webhook` | signed, no JWT | payment result from provider |
+| GET, POST, PUT | `/events` | EVENT_MANAGE | events |
+| GET | `/sources` | public | optional `?cmp=CODE` -> {sources[{code,name}], events[{id,name}], campaigns[{code,name}], campaign}; `campaign` is the campaign of the code, or null |
 | GET, POST | `/events` | EVENT_MANAGE | list (latest first) / create {name, eventDate, location, description, programmeCodes[]} |
 | GET, PUT | `/events/{id}` | EVENT_MANAGE | one event with registeredCount and attendedCount / edit |
 | GET, POST | `/events/{id}/participants` | EVENT_MANAGE | list / register {refNo}; 409 if already registered |
