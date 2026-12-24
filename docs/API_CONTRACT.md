@@ -127,7 +127,7 @@ Single source of truth. Change only by pull request approved by the owner of the
 | POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
 | POST | `/payments/webhook` | signed, no JWT | payment result from provider |
 | GET, POST, PUT | `/events` | EVENT_MANAGE | events |
-| GET | `/sources` | any | source list for forms |
+| GET | `/sources` | public | optional `?cmp=CODE` -> {sources[{code,name}], events[{id,name}], campaigns[{code,name}], campaign}; `campaign` is the campaign of the code, or null |
 | GET, POST, PUT | `/campaigns` | CAMPAIGN_MANAGE | campaigns + tracking code |
 | GET | `/dashboard/marketing` | REPORT_VIEW | enquiries, applications, students per campaign/event |
 
