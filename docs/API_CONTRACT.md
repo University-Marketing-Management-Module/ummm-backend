@@ -180,7 +180,7 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry |
 | GET, PUT | `/applications/{id}` | owner, APPLICATION_REVIEW | read/edit; edit refused after offer issued |
 | POST | `/applications/{id}/submit` | owner | confirm + privacy notice + guardian consent; creates account |
-| GET | `/applications` | APPLICATION_REVIEW | filters: status, documentCompletion |
+| GET | `/applications` | APPLICATION_REVIEW | newest first, paged (`page` from 0, `size` up to 100); filters: `status` (DRAFT\|SUBMITTED), `documentCompletion` (NOT_STARTED\|INCOMPLETE\|COMPLETE), `refNo` (part of the reference); items {id, refNo, status, documentStatus, programme, createdAt, submittedAt} |
 | PATCH | `/applications/{id}/status` | internal | used by Dev5 for rejection |
 | GET | `/applications/{id}/requirements` | owner, staff | documents, fees, payment conditions |
 | GET | `/applications/{id}/documents` | owner, staff | checklist with statuses |
