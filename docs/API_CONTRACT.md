@@ -188,9 +188,9 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | PUT | `/documents/{docId}` | owner | replacement upload |
 | PATCH | `/documents/{docId}/verification` | DOCUMENT_VERIFY | {status VERIFIED|UNCLEAR,remarks}; UNCLEAR publishes DocumentRejected |
 | GET | `/documents/{docId}/file` | owner, staff | download the stored file |
-| GET | `/applications/{id}/payment` | owner, staff | payment status + option |
-| POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
-| POST | `/payments/webhook` | signed, no JWT | payment result from provider |
+| GET | `/applications/{id}/payment` | owner (X-Link-Token or X-Otp-Token), APPLICATION_REVIEW | {applicationId, refNo, option, status NOT_PAID\|PENDING\|PAID, reference, paidAt}; NOT_PAID until an option is chosen |
+| POST | `/applications/{id}/payment/option` | owner (token headers) | {option FULL\|INSTALMENT} -> status PENDING; can change until PAID; 409 if still a draft or already PAID |
+| POST | `/payments/webhook` | header `X-Webhook-Secret`, no JWT | {applicationId, reference, result PAID\|FAILED}; PAID records it, publishes PaymentPaid and calls RegistrationApi.start; a repeated PAID changes nothing; 401 wrong secret, 404 no option chosen yet |
 | GET, POST, PUT | `/events` | EVENT_MANAGE | events |
 | GET | `/sources` | public | optional `?cmp=CODE` -> {sources[{code,name}], events[{id,name}], campaigns[{code,name}], campaign}; `campaign` is the campaign of the code, or null |
 | GET, POST | `/events` | EVENT_MANAGE | list (latest first) / create {name, eventDate, location, description, programmeCodes[]} |
