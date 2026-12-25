@@ -51,11 +51,19 @@ class RegistrationServiceTest {
 
     @Test
     void start_twice_does_not_create_a_duplicate() {
-        when(repo.findByApplicationId(5L)).thenReturn(Optional.of(new Registration(5L, "ENQ-1")));
+        Registration existing = new Registration(5L, "ENQ-1");
 
-        service.start(5L);
+        when(repo.findByApplicationId(anyLong()))
+                .thenReturn(Optional.of(existing));
 
-        verify(repo, never()).save(any());
+        Long result = service.start(5L);
+
+        assertEquals(existing.getId(), result);
+
+        verify(repo).findByApplicationId(5L);
+        verify(repo, never()).save(any(Registration.class));
+        verifyNoInteractions(applications);
+        verifyNoInteractions(audit);
     }
 
     @Test
