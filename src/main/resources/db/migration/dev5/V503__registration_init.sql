@@ -1,3 +1,10 @@
--- Dev5 / registration tables: registration, student_id_map, config_snapshot
--- Replace with CREATE TABLE statements. No foreign keys to other modules' tables. Version V503 is used once.
-SELECT 1;
+-- One registration per paid application
+CREATE TABLE registration (
+                              id                     bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                              application_id         bigint       NOT NULL UNIQUE,
+                              ref_no                 varchar(50)  NOT NULL,
+                              physical_docs_verified boolean      NOT NULL,
+                              iit_id                 varchar(50)  UNIQUE,
+                              partner_id             varchar(50),
+                              created_at             timestamptz  NOT NULL
+);
