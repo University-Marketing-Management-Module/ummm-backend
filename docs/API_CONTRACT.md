@@ -177,10 +177,7 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 ## Dev4 - Application, documents, payment, events, campaigns
 | Method | Path | Access | Request / response |
 |---|---|---|---|
-| POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry |
-| GET, PUT | `/applications/{id}` | owner, APPLICATION_REVIEW | read/edit; edit refused after offer issued |
-| POST | `/applications/{id}/submit` | owner | confirm + privacy notice + guardian consent; creates account |
-| GET | `/applications` | APPLICATION_REVIEW | filters: status, documentCompletion |
+| POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry; if the enquiry already has an application, returns that one (same shape) |
 | PATCH | `/applications/{id}/status` | internal | used by Dev5 for rejection |
 | GET | `/applications/{id}/requirements` | owner, staff | documents, fees, payment conditions |
 | GET | `/applications/{id}/documents` | owner, staff | checklist with statuses |
