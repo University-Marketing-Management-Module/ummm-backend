@@ -106,7 +106,7 @@ Over the limit: 429 with code `TOO_MANY_REQUESTS`, the common error shape and a 
 | auth | POST `/api/v1/auth/login`, `/auth/forgot-password`, `/auth/reset-password` (one shared counter) | 10 per minute |
 | otp-send | POST `/api/v1/otp/send` | 10 per 10 minutes |
 | otp-verify | POST `/api/v1/otp/verify` | 10 per minute |
-| public-forms | POST `/api/v1/enquiries`, `/enquiries/duplicate-check`, `/enquiries/status` | 20 per minute |
+| public-forms | POST `/api/v1/enquiries`, `/enquiries/duplicate-check`, `/enquiries/status`, `/enquiries/{refNo}/start-application` | 20 per minute |
 
 Settings: `ummm.rate-limit.enabled`, `auth-per-minute`, `otp-send-per-ten-minutes`, `otp-verify-per-minute`, `public-form-per-minute`.
 Counters are in memory per instance and reset on restart. Behind a reverse proxy, set `server.forward-headers-strategy` so the real client IP is used.
