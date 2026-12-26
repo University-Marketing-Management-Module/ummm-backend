@@ -73,8 +73,10 @@ public record EnquiryCreateRequest(
 
         boolean marketingConsent,
 
+        @NotBlank(message = "Email OTP token is required")
         String emailOtpToken,
 
+        @NotBlank(message = "Phone OTP token is required")
         String phoneOtpToken,
 
         @Size(max = 100)
