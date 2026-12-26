@@ -27,8 +27,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class OtpApiImpl implements OtpApi {
     private static final Logger log = LoggerFactory.getLogger(OtpApiImpl.class);
 
-    static final String DEFAULT_EMAIL_TEMPLATE = "otp-verification-email.txt";
-    static final String DEFAULT_SMS_TEMPLATE = "otp-verification-sms.txt";
+    static final String DEFAULT_EMAIL_TEMPLATE = "otp-verification";
+    static final String DEFAULT_SMS_TEMPLATE = "otp-verification";
     private static final String INVALID = "Invalid or expired OTP code";
     private static final String DEFAULT_PURPOSE_TEXT = "verify your contact details";
     private static final Map<String, String> PURPOSE_TEXT = Map.of(

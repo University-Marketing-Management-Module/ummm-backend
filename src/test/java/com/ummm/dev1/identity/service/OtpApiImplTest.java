@@ -30,7 +30,7 @@ class OtpApiImplTest {
     private final NotificationApi notifications = mock(NotificationApi.class);
 
     private OtpApiImpl real() {
-        return new OtpApiImpl(jwt, codes, notifications, false, "123456", 30, "otp-verification-email.txt", "otp-verification-sms.txt");
+        return new OtpApiImpl(jwt, codes, notifications, false, "123456", 30, "otp-verification", "otp-verification");
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -52,7 +52,7 @@ class OtpApiImplTest {
         when(codes.issue("EMAIL", EMAIL, PURPOSE)).thenReturn(ISSUED);
         real().send("email", " " + EMAIL + " ", PURPOSE);
         ArgumentCaptor<Map<String, Object>> params = paramsCaptor();
-        verify(notifications).send(eq(EMAIL), eq("EMAIL"), eq("otp-verification-email.txt"), params.capture());
+        verify(notifications).send(eq(EMAIL), eq("EMAIL"), eq("otp-verification"), params.capture());
         assertEquals("482913", params.getValue().get("otp"));
         assertEquals("start your application", params.getValue().get("purposeText"));
         assertEquals(10, params.getValue().get("validMinutes"));
@@ -62,7 +62,7 @@ class OtpApiImplTest {
         when(codes.issue("SMS", "0771234567", "PASSWORD_RESET")).thenReturn(ISSUED);
         real().send("SMS", "0771234567", "PASSWORD_RESET");
         ArgumentCaptor<Map<String, Object>> params = paramsCaptor();
-        verify(notifications).send(eq("0771234567"), eq("SMS"), eq("otp-verification-sms.txt"), params.capture());
+        verify(notifications).send(eq("0771234567"), eq("SMS"), eq("otp-verification"), params.capture());
         assertEquals("reset your password", params.getValue().get("purposeText"));
     }
 
