@@ -1,8 +1,14 @@
+
 package com.ummm.dev3.communication.entity;
 
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
+/**
+ * Stores email and notification delivery history.
+ * Used by MessageLogService and NotificationSender.
+ * Covers FR-COM-03.
+ */
 @Entity
 @Table(name = "message_log")
 public class MessageLog {
@@ -35,10 +41,17 @@ public class MessageLog {
     @Column(name = "sent_at")
     private OffsetDateTime sentAt;
 
+    @Column(length = 255)
+    private String subject;
+
+    @Column(name = "message_body", columnDefinition = "TEXT")
+    private String messageBody;
+
+    @Column(name = "reference_number", length = 100)
+    private String referenceNumber;
+
     public MessageLog() {
     }
-
-    // Getters and setters
 
     public Long getId() {
         return id;
@@ -106,5 +119,29 @@ public class MessageLog {
 
     public void setSentAt(OffsetDateTime sentAt) {
         this.sentAt = sentAt;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public void setSubject(String subject) {
+        this.subject = subject;
+    }
+
+    public String getMessageBody() {
+        return messageBody;
+    }
+
+    public void setMessageBody(String messageBody) {
+        this.messageBody = messageBody;
+    }
+
+    public String getReferenceNumber() {
+        return referenceNumber;
+    }
+
+    public void setReferenceNumber(String referenceNumber) {
+        this.referenceNumber = referenceNumber;
     }
 }

@@ -123,6 +123,16 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 - The otpToken returned by `/otp/verify` is still valid until it expires (30 minutes), even after use. Making the token itself single-use is a later task.
 - Settings: `ummm.otp.code-minutes`, `max-attempts`, `resend-cooldown-seconds`, `max-sends-per-hour`, `token-minutes`, `email-template`, `sms-template`.
 
+## Applicant accounts (ummm.applicant-account.stub-enabled=false)
+
+`ApplicantAccountApi.createFromApplication(refNo)` is called by the application module at submit (return value not needed).
+- Reads the email from `EnquiryApi.contact(refNo)` and the name from `EnquiryApi.get(refNo)`.
+- Creates an APPLICANT user_account (no roles) with a random 12-character temporary password, stored hashed. Links the reference number in `applicant_account`.
+- Sends `applicant-credentials-email.txt` through `NotificationApi` with `name`, `email`, `temporaryPassword`, `loginUrl`.
+- Same reference number twice: same account, one email. A second application from the same email reuses the account and sends no new password.
+- An email that belongs to a staff account is never reused: returns null and logs a warning.
+- A failed email does not fail the submission. The account is kept and the applicant uses forgot password.
+- Returns null (nothing created) when the enquiry has no email.
 
 
 ## Dev2 - IIT course API, public portal, enquiry
