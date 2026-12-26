@@ -59,7 +59,7 @@ class RealOtpEndpointsIntegrationTest {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private String deliveredCode(String email) {
         ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass((Class) Map.class);
-        verify(notifications, atLeastOnce()).send(eq(email), eq("EMAIL"), eq("otp-verification-email.txt"), params.capture());
+        verify(notifications, atLeastOnce()).send(eq(email), eq("EMAIL"), eq("otp-verification"), params.capture());
         return (String) params.getValue().get("otp");
     }
 

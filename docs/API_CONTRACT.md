@@ -115,20 +115,21 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 
 ## Real OTP (ummm.otp.stub-enabled=false)
 
-- `POST /api/v1/otp/send` generates a random 6-digit code, stores only its hash, and delivers it through `NotificationApi.send` with the templates `otp-verification-email.txt` (EMAIL) and `otp-verification-sms.txt` (SMS). Template parameters: `otp`, `purposeText`, `validMinutes`.
+- `POST /api/v1/otp/send` generates a random 6-digit code, stores only its hash, and delivers it through `NotificationApi.send` with the template code `otp-verification` (the notification sender adds `-email` or `-sms` and `.txt` itself, so the files are `otp-verification-email.txt` and `otp-verification-sms.txt`). Template parameters: `otp`, `purposeText`, `validMinutes`.
+- - Template codes passed to `NotificationApi.send` never include the channel or the `.txt` extension.
 - A code expires after 10 minutes, works once, and locks after 5 wrong attempts. A new send replaces the previous code.
 - Limits per email or phone (a phone is compared by its last 9 digits): one send per 60 seconds, 5 sends per hour. Over the limit: 429.
 - If the message cannot be delivered: 503, and the code is cancelled so the person can try again at once.
 - Every failed verification returns the same message: `Invalid or expired OTP code`.
 - The otpToken returned by `/otp/verify` is still valid until it expires (30 minutes), even after use. Making the token itself single-use is a later task.
-- Settings: `ummm.otp.code-minutes`, `max-attempts`, `resend-cooldown-seconds`, `max-sends-per-hour`, `token-minutes`, `email-template`, `sms-template`.
+- Settings: `ummm.otp.code-minutes`, `max-attempts`, `resend-cooldown-seconds`, `max-sends-per-hour`, `token-minutes`, `email-template`, `sms-template` (both default to `otp-verification`).
 
 ## Applicant accounts (ummm.applicant-account.stub-enabled=false)
 
 `ApplicantAccountApi.createFromApplication(refNo)` is called by the application module at submit (return value not needed).
 - Reads the email from `EnquiryApi.contact(refNo)` and the name from `EnquiryApi.get(refNo)`.
 - Creates an APPLICANT user_account (no roles) with a random 12-character temporary password, stored hashed. Links the reference number in `applicant_account`.
-- Sends `applicant-credentials-email.txt` through `NotificationApi` with `name`, `email`, `temporaryPassword`, `loginUrl`.
+- Sends the template code `applicant-credentials` through `NotificationApi` (the sender adds `-email` and `.txt`, so the file is `applicant-credentials-email.txt`) with `name`, `email`, `temporaryPassword`, `loginUrl`.
 - Same reference number twice: same account, one email. A second application from the same email reuses the account and sends no new password.
 - An email that belongs to a staff account is never reused: returns null and logs a warning.
 - A failed email does not fail the submission. The account is kept and the applicant uses forgot password.
