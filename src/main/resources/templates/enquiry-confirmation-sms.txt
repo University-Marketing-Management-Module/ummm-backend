@@ -1,0 +1,1 @@
+Dear {{applicantName}}, IIT has received your enquiry. Your reference number is {{referenceNumber}}. Our admissions team will contact you regarding the next steps. - IIT Admissions
