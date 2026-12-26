@@ -67,8 +67,7 @@ public class ApplicationService {
         this.eventPublisher = eventPublisher;
     }
 
-    // Starts an application for an existing enquiry.
-    @Transactional
+    // Starts an application for an existing enquiry, or returns the one that already exists.    @Transactional
     public ApplicationStartResponse startApplication(ApplicationStartRequest request) {
 
         String refNo = request.refNo().trim();
@@ -79,11 +78,17 @@ public class ApplicationService {
         // Reads the enquiry data (404 if the enquiry does not exist).
         ApplicationPrefillResponse prefill = applicationPrefillService.prefill(refNo);
 
-        // Prevents duplicate applications for the same enquiry.
-        if (applicationRepository.findByRefNo(refNo).isPresent()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "An application already exists for this enquiry."
+        // One application per enquiry: the applicant who comes back through the link (or an OTP) gets the
+        // existing application again instead of an error, so they can continue it (FR-APP-06, FR-APP-10).
+        Optional<Application> existing = applicationRepository.findByRefNo(refNo);
+        if (existing.isPresent()) {
+            Application application = existing.get();
+            return new ApplicationStartResponse(
+                    application.getId(),
+                    application.getRefNo(),
+                    application.getStatus(),
+                    application.getDocumentStatus(),
+                    prefill
             );
         }
 

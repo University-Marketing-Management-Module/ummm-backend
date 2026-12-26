@@ -181,6 +181,7 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | GET, PUT | `/applications/{id}` | owner, APPLICATION_REVIEW | read/edit; edit refused after offer issued |
 | POST | `/applications/{id}/submit` | owner | confirm + privacy notice + guardian consent; creates account |
 | GET | `/applications` | APPLICATION_REVIEW | newest first, paged (`page` from 0, `size` up to 100); filters: `status` (DRAFT\|SUBMITTED), `documentCompletion` (NOT_STARTED\|INCOMPLETE\|COMPLETE), `refNo` (part of the reference); items {id, refNo, status, documentStatus, programme, createdAt, submittedAt} |
+| POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry; if the enquiry already has an application, returns that one (same shape) |
 | PATCH | `/applications/{id}/status` | internal | used by Dev5 for rejection |
 | GET | `/applications/{id}/requirements` | owner, staff | documents, fees, payment conditions |
 | GET | `/applications/{id}/documents` | owner, staff | checklist with statuses |
@@ -188,9 +189,9 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | PUT | `/documents/{docId}` | owner | replacement upload |
 | PATCH | `/documents/{docId}/verification` | DOCUMENT_VERIFY | {status VERIFIED|UNCLEAR,remarks}; UNCLEAR publishes DocumentRejected |
 | GET | `/documents/{docId}/file` | owner, staff | download the stored file |
-| GET | `/applications/{id}/payment` | owner, staff | payment status + option |
-| POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
-| POST | `/payments/webhook` | signed, no JWT | payment result from provider |
+| GET | `/applications/{id}/payment` | owner (X-Link-Token or X-Otp-Token), APPLICATION_REVIEW | {applicationId, refNo, option, status NOT_PAID\|PENDING\|PAID, reference, paidAt}; NOT_PAID until an option is chosen |
+| POST | `/applications/{id}/payment/option` | owner (token headers) | {option FULL\|INSTALMENT} -> status PENDING; can change until PAID; 409 if still a draft or already PAID |
+| POST | `/payments/webhook` | header `X-Webhook-Secret`, no JWT | {applicationId, reference, result PAID\|FAILED}; PAID records it, publishes PaymentPaid and calls RegistrationApi.start; a repeated PAID changes nothing; 401 wrong secret, 404 no option chosen yet |
 | GET, POST, PUT | `/events` | EVENT_MANAGE | events |
 | GET | `/sources` | public | optional `?cmp=CODE` -> {sources[{code,name}], events[{id,name}], campaigns[{code,name}], campaign}; `campaign` is the campaign of the code, or null |
 | GET, POST | `/events` | EVENT_MANAGE | list (latest first) / create {name, eventDate, location, description, programmeCodes[]} |

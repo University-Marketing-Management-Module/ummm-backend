@@ -1,88 +1,105 @@
 package com.ummm.dev2.enquiry.service;
 
 import com.ummm.dev2.enquiry.api.EnquiryApi;
+import com.ummm.dev2.enquiry.entity.Enquiry;
+import com.ummm.dev2.enquiry.entity.EnquiryGuardian;
+import com.ummm.dev2.enquiry.repository.EnquiryGuardianRepository;
+import com.ummm.dev2.enquiry.repository.EnquiryRepository;
 import com.ummm.dev5.audit.api.AuditApi;
+import com.ummm.shared.enums.EntryPath;
+import com.ummm.shared.enums.SourceType;
 import com.ummm.shared.response.PageResponse;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
- * STUB: Sprint 1 in-memory implementation of {@link EnquiryApi} with seeded sample data.
- * Purpose: lets other modules (Dev1, Dev3, Dev4, Dev5) code against real EnquiryApi contracts before DB persistence is built.
+ * Database-backed implementation of {@link EnquiryApi} replacing the Sprint 1 in-memory stub.
+ * Purpose: serves live enquiry queries and status updates to Dev1, Dev3, Dev4, and Dev5 using PostgreSQL repositories.
+ * Signatures in {@link EnquiryApi} are kept unchanged.
  * Callers: Dev1 (recipient resolution), Dev3 (leads), Dev4 (applications/marketing), Dev5 (routing/manager list/registration).
- * FRs covered: FR-ENQ-01 to FR-ENQ-07, FR-ENQ-10.
- * Replace with database-backed service calls in Sprint 2+. Owner: Dev2.
+ * FRs covered: FR-ENQ-01 to FR-ENQ-09, FR-ENQ-10.
  */
 @Service
 public class EnquiryApiImpl implements EnquiryApi {
 
-    private static final String DEFAULT_STATUS = "NEW";
-    private static final String DEFAULT_ENTRY_PATH = "NEED_COUNSELLOR";
-    private static final String DEFAULT_PROGRAMME = "BSc Computer Science";
-    private static final String DEFAULT_SOURCE = "WEB";
-    private static final String DEFAULT_AGE_GROUP = "18_OR_OVER";
-
+    private final EnquiryRepository enquiryRepository;
+    private final EnquiryGuardianRepository guardianRepository;
     private final AuditApi auditApi;
-    private final Map<String, StubRecord> store = new ConcurrentHashMap<>();
-    private final AtomicInteger sequence = new AtomicInteger(1043);
-
-    private record StubRecord(EnquiryDto enquiry, ContactDto contact) {}
 
     /**
-     * Creates the Sprint 1 EnquiryApi stub pre-populated with sample adult and under-18 enquiries.
-     * Callers: Spring dependency injection and unit tests. FR-ENQ-01, FR-ENQ-07.
+     * Constructs the database-backed EnquiryApi implementation.
+     * Callers: Spring dependency injection and unit tests. FR-ENQ-01.
      */
-    public EnquiryApiImpl(AuditApi auditApi) {
+    public EnquiryApiImpl(
+            EnquiryRepository enquiryRepository,
+            EnquiryGuardianRepository guardianRepository,
+            AuditApi auditApi) {
+        this.enquiryRepository = enquiryRepository;
+        this.guardianRepository = guardianRepository;
         this.auditApi = auditApi;
-        seedSamples();
     }
 
     /**
-     * Returns one enquiry by reference number, falling back to a sample DTO if unknown so Sprint 1 callers are never blocked.
+     * Returns one enquiry by reference number from PostgreSQL, or 404 if not found.
      * Callers: Dev3 (lead details), Dev4 (application prefill), Dev5 (manager view). FR-ENQ-01, FR-ENQ-06.
      */
     @Override
+    @Transactional(readOnly = true)
     public EnquiryDto get(String refNo) {
-        String normalized = requireRefNo(refNo);
-        StubRecord record = store.get(normalized);
-        return record != null ? record.enquiry() : fallbackEnquiry(normalized);
+        Enquiry enquiry = findOrThrow(refNo);
+        return toDto(enquiry);
     }
 
     /**
-     * Returns contact, guardian, and consent details for an enquiry, falling back to a sample ContactDto if unknown.
+     * Returns contact, guardian, and consent details for an enquiry from PostgreSQL, or 404 if not found.
      * Callers: Dev1 (RecipientApiImpl), Dev3 (Notification/Lead), Dev5 (Flag/Manager console). FR-ENQ-03, FR-ENQ-07.
      */
     @Override
+    @Transactional(readOnly = true)
     public ContactDto contact(String refNo) {
-        String normalized = requireRefNo(refNo);
-        StubRecord record = store.get(normalized);
-        return record != null ? record.contact() : fallbackContact();
+        Enquiry enquiry = findOrThrow(refNo);
+        EnquiryGuardian guardian = guardianRepository.findByEnquiryId(enquiry.getId()).orElse(null);
+
+        return new ContactDto(
+                enquiry.getEmail(),
+                enquiry.getPhone(),
+                enquiry.getPreferredContactMethod(),
+                guardian != null ? guardian.getGuardianName() : null,
+                guardian != null ? guardian.getGuardianPhone() : null,
+                enquiry.isContactConsent(),
+                enquiry.isMarketingConsent(),
+                guardian != null && guardian.isGuardianConsent()
+        );
     }
 
     /**
-     * Searches sample and staff-created enquiries with optional filters (source, programme, entryPath, status) and paging.
+     * Searches stored enquiries using optional filters (source, programme, entryPath, status, year, intake) and paging.
      * Callers: Dev5 (manager enquiry list and CSV export). FR-ENQ-06, FR-RTE-06.
      */
     @Override
+    @Transactional(readOnly = true)
     public PageResponse<EnquiryDto> search(Map<String, String> filter, int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = size <= 0 ? 20 : size;
         Map<String, String> safeFilter = filter == null ? Map.of() : filter;
 
-        List<EnquiryDto> matched = store.values().stream()
-                .map(StubRecord::enquiry)
-                .filter(e -> matches(e.source(), safeFilter.get("source")))
-                .filter(e -> matches(e.programme(), safeFilter.get("programme")))
-                .filter(e -> matches(e.entryPath(), safeFilter.get("entryPath")))
-                .filter(e -> matches(e.status(), safeFilter.get("status")))
-                .sorted(Comparator.comparing(EnquiryDto::refNo))
+        List<EnquiryDto> matched = enquiryRepository.findAll().stream()
+                .filter(e -> matches(e.getSource() != null ? e.getSource().name() : null, safeFilter.get("source")))
+                .filter(e -> matches(e.getProgramme(), safeFilter.get("programme")))
+                .filter(e -> matches(e.getEntryPath() != null ? e.getEntryPath().name() : null, safeFilter.get("entryPath")))
+                .filter(e -> matches(e.getStatus(), safeFilter.get("status")))
+                .filter(e -> matches(e.getIntake(), safeFilter.get("intake")))
+                .filter(e -> matchesYear(e.getIntakeYear(), safeFilter.get("year")))
+                .sorted(Comparator.comparing(Enquiry::getRefNo))
+                .map(EnquiryApiImpl::toDto)
                 .toList();
 
         int fromIndex = Math.min(safePage * safeSize, matched.size());
@@ -91,132 +108,131 @@ public class EnquiryApiImpl implements EnquiryApi {
     }
 
     /**
-     * Creates a stub staff-entered enquiry (walk-in, telephone, or event), records an audit entry, and returns its new refNo.
+     * Persists a staff-entered enquiry (walk-in, telephone, or event) using the shared sequence, audits it, and returns refNo.
      * Callers: Dev5 (staff enquiry intake). FR-ENQ-06, FR-RTE-09.
      */
     @Override
+    @Transactional
     public String createByStaff(Map<String, Object> request) {
         Map<String, Object> data = request == null ? Map.of() : request;
-        String refNo = "ENQ-" + sequence.incrementAndGet();
+        String refNo = "ENQ-" + enquiryRepository.nextRefNumber();
 
-        String status = stringOrDefault(data.get("status"), DEFAULT_STATUS);
-        String entryPath = stringOrDefault(data.get("entryPath"), DEFAULT_ENTRY_PATH);
-        String programme = stringOrDefault(data.get("programme"), DEFAULT_PROGRAMME);
-        String source = stringOrDefault(data.get("source"), "WALK_IN");
-        String title = stringOrDefault(data.get("title"), "Mr");
-        String firstName = stringOrDefault(data.get("firstName"), "Staff");
-        String middleName = stringOrNull(data.get("middleName"));
-        String lastName = stringOrDefault(data.get("lastName"), "Enquirer");
-        String ageGroup = stringOrDefault(data.get("ageGroup"), DEFAULT_AGE_GROUP);
-        String helpMessage = stringOrDefault(data.get("helpMessage"), "Staff-entered stub enquiry");
+        EntryPath entryPath = parseEntryPath(data.get("entryPath"));
+        SourceType source = parseSourceType(data.get("source"));
 
-        EnquiryDto enquiry = new EnquiryDto(
-                refNo, status, entryPath, programme, source,
-                title, firstName, middleName, lastName, ageGroup, helpMessage
-        );
-        ContactDto contact = new ContactDto(
-                stringOrDefault(data.get("email"), "staff.enquirer@example.com"),
+        Enquiry enquiry = new Enquiry(
+                refNo,
+                entryPath,
+                source,
+                stringOrDefault(data.get("title"), "Mr"),
+                stringOrDefault(data.get("firstName"), "Staff"),
+                stringOrDefault(data.get("lastName"), "Enquirer"),
+                stringOrDefault(data.get("ageGroup"), "18_OR_OVER"),
+                stringOrDefault(data.get("email"), "staff.enquirer@example.com").toLowerCase(),
                 stringOrDefault(data.get("phone"), "+94770000001"),
                 stringOrDefault(data.get("preferredContactMethod"), "PHONE"),
-                stringOrNull(data.get("guardianName")),
-                stringOrNull(data.get("guardianContact")),
-                booleanOrDefault(data.get("contactConsent"), true),
-                booleanOrDefault(data.get("marketingConsent"), false),
-                booleanOrDefault(data.get("guardianConsent"), "UNDER_18".equalsIgnoreCase(ageGroup))
+                booleanOrDefault(data.get("contactConsent"), true)
         );
+        enquiry.setMiddleName(stringOrNull(data.get("middleName")));
+        enquiry.setProgrammeId(stringOrNull(data.get("programmeId")));
+        enquiry.setProgramme(stringOrNull(data.get("programme")));
+        enquiry.setHelpMessage(stringOrNull(data.get("helpMessage")));
+        enquiry.setMarketingConsent(booleanOrDefault(data.get("marketingConsent"), false));
+        enquiry.setStatus(stringOrDefault(data.get("status"), "NEW"));
 
-        store.put(refNo, new StubRecord(enquiry, contact));
-        auditApi.log("STAFF", "ENQUIRY_CREATED", "ENQUIRY", refNo,
-                "Stub staff enquiry created (source=" + source + ")");
-        return refNo;
+        Enquiry saved = enquiryRepository.save(enquiry);
+        auditApi.log("STAFF", "ENQUIRY_CREATED", "ENQUIRY", saved.getRefNo(),
+                "Staff enquiry created (source=" + source + ")");
+        return saved.getRefNo();
     }
 
     /**
-     * Updates the status of an enquiry in memory (or stores a stub entry if unknown) and records an audit entry.
+     * Updates the status of a stored enquiry in PostgreSQL and records an audit entry.
      * Callers: Dev4 (application updates), Dev5 (rejection / routing). FR-ENQ-09, FR-RTE-08.
      */
     @Override
+    @Transactional
     public void updateStatus(String refNo, String status) {
-        String normalized = requireRefNo(refNo);
         if (status == null || status.isBlank()) {
             throw new IllegalArgumentException("Status is required.");
         }
+        Enquiry enquiry = findOrThrow(refNo);
+        enquiry.setStatus(status.trim());
+        enquiryRepository.save(enquiry);
 
-        StubRecord existing = store.get(normalized);
-        EnquiryDto base = existing != null ? existing.enquiry() : fallbackEnquiry(normalized);
-        ContactDto baseContact = existing != null ? existing.contact() : fallbackContact();
-
-        EnquiryDto updated = new EnquiryDto(
-                base.refNo(), status, base.entryPath(), base.programme(), base.source(),
-                base.title(), base.firstName(), base.middleName(), base.lastName(),
-                base.ageGroup(), base.helpMessage()
-        );
-        store.put(normalized, new StubRecord(updated, baseContact));
-        auditApi.log("SYSTEM", "ENQUIRY_STATUS_CHANGED", "ENQUIRY", normalized,
-                "Status changed to " + status);
+        auditApi.log("SYSTEM", "ENQUIRY_STATUS_CHANGED", "ENQUIRY", enquiry.getRefNo(),
+                "Status changed to " + status.trim());
     }
 
     /**
-     * Returns enquiry counts grouped by source, programme, entryPath, or status from the current in-memory records.
+     * Returns enquiry counts grouped by source, programme, entryPath, status, campaign, or event from PostgreSQL.
      * Callers: Dev4 (marketing dashboards), Dev5 (manager statistics). FR-ENQ-06, FR-MKT-04.
      */
     @Override
+    @Transactional(readOnly = true)
     public Map<String, Long> statistics(String groupBy) {
         String key = (groupBy == null || groupBy.isBlank()) ? "source" : groupBy.trim().toLowerCase();
-        return store.values().stream()
-                .map(StubRecord::enquiry)
+        return enquiryRepository.findAll().stream()
                 .collect(Collectors.groupingBy(
                         e -> switch (key) {
-                            case "programme" -> nonNullKey(e.programme());
-                            case "entrypath", "entry_path" -> nonNullKey(e.entryPath());
-                            case "status" -> nonNullKey(e.status());
-                            default -> nonNullKey(e.source());
+                            case "programme" -> nonNullKey(e.getProgramme());
+                            case "entrypath", "entry_path" -> e.getEntryPath() != null ? e.getEntryPath().name() : "UNKNOWN";
+                            case "status" -> nonNullKey(e.getStatus());
+                            case "campaign", "campaignid", "campaign_id" -> nonNullKey(e.getCampaignId());
+                            case "event", "eventid", "event_id" -> e.getEventId() != null ? String.valueOf(e.getEventId()) : "UNKNOWN";
+                            default -> e.getSource() != null ? e.getSource().name() : "UNKNOWN";
                         },
                         LinkedHashMap::new,
                         Collectors.counting()
                 ));
     }
 
-    private void seedSamples() {
-        store.put("ENQ-1", new StubRecord(
-                new EnquiryDto("ENQ-1", "NEW", "NEED_COUNSELLOR", "BSc Computer Science", "WEB",
-                        "Mr", "Kasun", null, "Perera", "18_OR_OVER", "Need guidance on entry requirements"),
-                new ContactDto("kasun.perera@example.com", "+94771234567", "EMAIL",
-                        null, null, true, true, false)
-        ));
-        store.put("ENQ-1042", new StubRecord(
-                new EnquiryDto("ENQ-1042", "IN_PROGRESS", "KNOW_PROCESS", "BEng Software Engineering", "CAMPAIGN",
-                        "Ms", "Nimali", "Dilani", "Silva", "18_OR_OVER", "Ready to apply for September intake"),
-                new ContactDto("nimali.silva@example.com", "+94772345678", "PHONE",
-                        null, null, true, false, false)
-        ));
-        store.put("ENQ-1043", new StubRecord(
-                new EnquiryDto("ENQ-1043", "NEW", "NEED_COUNSELLOR", "BSc Data Science", "EVENT",
-                        "Mr", "Amal", null, "Fernando", "UNDER_18", "Parent requesting fee breakdown"),
-                new ContactDto("amal.fernando@example.com", "+94773456789", "EMAIL",
-                        "Saman Fernando", "+94779876543", true, true, true)
-        ));
-    }
-
-    private static EnquiryDto fallbackEnquiry(String refNo) {
-        return new EnquiryDto(
-                refNo, DEFAULT_STATUS, DEFAULT_ENTRY_PATH, DEFAULT_PROGRAMME, DEFAULT_SOURCE,
-                "Mr", "Sample", null, "Applicant", DEFAULT_AGE_GROUP, "Sample Sprint 1 stub enquiry"
-        );
-    }
-
-    private static ContactDto fallbackContact() {
-        return new ContactDto(
-                "sample.applicant@example.com", "+94770000000", "EMAIL",
-                null, null, true, false, false
-        );
-    }
-
-    private static String requireRefNo(String refNo) {
+    private Enquiry findOrThrow(String refNo) {
         if (refNo == null || refNo.isBlank()) {
             throw new IllegalArgumentException("Enquiry reference number is required.");
         }
-        return refNo.trim();
+        return enquiryRepository.findByRefNo(refNo.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enquiry not found: " + refNo));
+    }
+
+    private static EnquiryDto toDto(Enquiry e) {
+        return new EnquiryDto(
+                e.getRefNo(),
+                e.getStatus(),
+                e.getEntryPath() != null ? e.getEntryPath().name() : null,
+                e.getProgramme(),
+                e.getSource() != null ? e.getSource().name() : null,
+                e.getTitle(),
+                e.getFirstName(),
+                e.getMiddleName(),
+                e.getLastName(),
+                e.getAgeGroup(),
+                e.getHelpMessage()
+        );
+    }
+
+    private static EntryPath parseEntryPath(Object value) {
+        String raw = stringOrNull(value);
+        if (raw == null) {
+            return EntryPath.NEED_COUNSELLOR;
+        }
+        try {
+            return EntryPath.valueOf(raw.toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return EntryPath.NEED_COUNSELLOR;
+        }
+    }
+
+    private static SourceType parseSourceType(Object value) {
+        String raw = stringOrNull(value);
+        if (raw == null) {
+            return SourceType.WALK_IN;
+        }
+        try {
+            return SourceType.valueOf(raw.toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return SourceType.WALK_IN;
+        }
     }
 
     private static boolean matches(String actual, String expected) {
@@ -224,6 +240,13 @@ public class EnquiryApiImpl implements EnquiryApi {
             return true;
         }
         return actual != null && actual.equalsIgnoreCase(expected.trim());
+    }
+
+    private static boolean matchesYear(Integer actualYear, String expectedYear) {
+        if (expectedYear == null || expectedYear.isBlank()) {
+            return true;
+        }
+        return actualYear != null && String.valueOf(actualYear).equals(expectedYear.trim());
     }
 
     private static String stringOrDefault(Object value, String fallback) {

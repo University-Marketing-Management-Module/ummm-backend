@@ -19,11 +19,14 @@ public class ApplicationApiImpl implements ApplicationApi {
 
     private final ApplicationRepository applicationRepository;
     private final AuditApi auditApi;
+    private final ApplicationService applicationService;
 
     public ApplicationApiImpl(ApplicationRepository applicationRepository,
-                              AuditApi auditApi) {
+                              AuditApi auditApi,
+                              ApplicationService applicationService) {
         this.applicationRepository = applicationRepository;
         this.auditApi = auditApi;
+        this.applicationService = applicationService;
     }
 
     // Returns one application by its database ID.
@@ -71,6 +74,15 @@ public class ApplicationApiImpl implements ApplicationApi {
                 result.getNumber(),
                 result.getSize(),
                 result.getTotalElements());
+    }
+
+    // The token must belong to the enquiry of this application (same check as the other applicant screens).
+    @Override
+    @Transactional(readOnly = true)
+    public void requireAccess(Long applicationId, String linkToken, String otpToken) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(ApplicationApiImpl::notFound);
+        applicationService.verifyAccess(application.getRefNo(), linkToken, otpToken);
     }
 
     private static ApplicationDto toDto(Application a) {
