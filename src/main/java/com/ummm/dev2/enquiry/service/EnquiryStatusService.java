@@ -12,10 +12,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.UriUtils;
+
+import java.nio.charset.StandardCharsets;
 
 /**
  * Handles passwordless enquiry status tracking and Start Application using refNo + OTP.
- * Purpose: verifies OTP ownership against the enquiry's registered email or phone without requiring an account.
+ * Uses canonical phone normalization for SMS OTP matching and returns Dev4's /apply?refNo=...&otpToken=... URL.
  * Callers: EnquiryController (POST /enquiries/status), PortalController (POST /enquiries/{refNo}/start-application).
  * FRs covered: FR-ENQ-09, FR-PORT-04, FR-RTE-08.
  */
@@ -57,7 +60,7 @@ public class EnquiryStatusService {
     }
 
     /**
-     * Generates the application entry URL for an existing enquiry after validating a START_APPLICATION OTP token.
+     * Generates Dev4's application start URL (/apply?refNo=...&otpToken=...) after validating a START_APPLICATION OTP token.
      * Entry requirements never block starting an enquiry or application flow (FR-PORT-03, FR-PORT-04, FR-RTE-08).
      * Callers: PortalController (POST /api/v1/enquiries/{refNo}/start-application).
      */
@@ -66,11 +69,16 @@ public class EnquiryStatusService {
         if (otpToken == null || otpToken.isBlank()) {
             throw new IllegalArgumentException("OTP token is required to start an application.");
         }
-        OtpApi.OtpTokenInfo tokenInfo = validatePurpose(otpToken, TokenPurposes.START_APPLICATION);
+        String cleanToken = otpToken.trim();
+        OtpApi.OtpTokenInfo tokenInfo = validatePurpose(cleanToken, TokenPurposes.START_APPLICATION);
         Enquiry enquiry = findByRefOrThrow(refNo);
         assertMatchesEnquiryContact(enquiry, tokenInfo);
 
-        String applicationUrl = "/apply?refNo=" + enquiry.getRefNo();
+        String applicationUrl = "/apply?refNo="
+                + UriUtils.encodeQueryParam(enquiry.getRefNo(), StandardCharsets.UTF_8)
+                + "&otpToken="
+                + UriUtils.encodeQueryParam(cleanToken, StandardCharsets.UTF_8);
+
         auditApi.log("PUBLIC", "ENQUIRY_APPLICATION_STARTED", "ENQUIRY", enquiry.getRefNo(),
                 "Start application link issued");
         return new StartApplicationResponse(enquiry.getRefNo(), applicationUrl);
@@ -98,8 +106,7 @@ public class EnquiryStatusService {
                 && enquiry.getEmail() != null
                 && enquiry.getEmail().equalsIgnoreCase(target);
         boolean phoneMatch = "SMS".equals(channel)
-                && enquiry.getPhone() != null
-                && enquiry.getPhone().trim().equals(target);
+                && PhoneNormalizer.samePhone(enquiry.getPhone(), target);
 
         if (!emailMatch && !phoneMatch) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,

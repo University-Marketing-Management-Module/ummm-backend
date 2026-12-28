@@ -58,15 +58,15 @@ class EnquiryControllerTest {
 
     @Test
     void ENQ02_duplicateCheckIsPublic() throws Exception {
-        when(duplicateCheckService.check(any()))
-                .thenReturn(new DuplicateCheckResponse(false, true, "ENQ-1044", null));
+        when(duplicateCheckService.check(any(), any()))
+                .thenReturn(new DuplicateCheckResponse(false, true, false, null, null));
 
         mvc.perform(post("/api/v1/enquiries/duplicate-check")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"a@example.com\",\"phone\":\"+94771234567\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sharedContactDetected").value(true))
-                .andExpect(jsonPath("$.matchedRefNo").value("ENQ-1044"));
+                .andExpect(jsonPath("$.otpRequired").value(false));
     }
 
     @Test

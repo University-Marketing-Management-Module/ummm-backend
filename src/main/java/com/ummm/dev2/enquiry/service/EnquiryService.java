@@ -94,6 +94,10 @@ public class EnquiryService {
         verifyOtpToken(request.phoneOtpToken(), "SMS", request.phone(), TokenPurposes.ENQUIRY_SUBMIT);
         validateGuardianRules(request.ageGroup(), request.guardian());
 
+        String normalizedPhone = PhoneNormalizer.normalize(request.phone());
+        if (normalizedPhone.isEmpty()) {
+            throw new IllegalArgumentException("Phone number is required.");
+        }
         String refNo = "ENQ-" + enquiryRepository.nextRefNumber();
         Enquiry enquiry = new Enquiry(
                 refNo,
@@ -104,7 +108,7 @@ public class EnquiryService {
                 request.lastName().trim(),
                 request.ageGroup(),
                 request.email().trim().toLowerCase(),
-                request.phone().trim(),
+                normalizedPhone,
                 request.preferredContactMethod(),
                 true
         );
@@ -146,6 +150,10 @@ public class EnquiryService {
         String staffActor = isBlank(actor) ? "STAFF" : actor.trim();
         validateGuardianRules(request.ageGroup(), request.guardian());
 
+        String normalizedPhone = PhoneNormalizer.normalize(request.phone());
+        if (normalizedPhone.isEmpty()) {
+            throw new IllegalArgumentException("Phone number is required.");
+        }
         String refNo = "ENQ-" + enquiryRepository.nextRefNumber();
         Enquiry enquiry = new Enquiry(
                 refNo,
@@ -156,7 +164,7 @@ public class EnquiryService {
                 request.lastName().trim(),
                 request.ageGroup(),
                 request.email().trim().toLowerCase(),
-                request.phone().trim(),
+                normalizedPhone,
                 request.preferredContactMethod(),
                 request.contactConsent()
         );
@@ -230,8 +238,13 @@ public class EnquiryService {
         if (!expectedChannel.equalsIgnoreCase(info.channel())) {
             throw new IllegalArgumentException("OTP token channel mismatch for " + expectedChannel + ".");
         }
-        if (expectedTarget == null || info.target() == null
-                || !expectedTarget.trim().equalsIgnoreCase(info.target().trim())) {
+        if (expectedTarget == null || info.target() == null) {
+            throw new IllegalArgumentException("OTP token does not match the provided " + expectedChannel.toLowerCase() + ".");
+        }
+        boolean targetMatches = "SMS".equalsIgnoreCase(expectedChannel)
+                ? PhoneNormalizer.samePhone(expectedTarget, info.target())
+                : expectedTarget.trim().equalsIgnoreCase(info.target().trim());
+        if (!targetMatches) {
             throw new IllegalArgumentException("OTP token does not match the provided " + expectedChannel.toLowerCase() + ".");
         }
     }
@@ -244,7 +257,7 @@ public class EnquiryService {
                 saved,
                 g.guardianName().trim(),
                 g.relationship().trim(),
-                g.guardianPhone().trim(),
+                PhoneNormalizer.normalize(g.guardianPhone()),
                 trimToNull(g.guardianEmail()),
                 g.guardianConsent(),
                 g.submittedByParent()
