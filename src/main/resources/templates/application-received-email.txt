@@ -1,4 +1,3 @@
-
 Subject: Application Received - Informatics Institute of Technology (IIT)
 
 Dear {{applicantName}},

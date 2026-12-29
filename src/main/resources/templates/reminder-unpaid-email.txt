@@ -1,0 +1,11 @@
+Subject: IIT application payment pending
+
+Dear {{applicantName}},
+
+We have your application, but payment is not complete. Please log in to see your payment status.
+
+Reference: {{referenceNumber}}
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

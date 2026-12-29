@@ -1,4 +1,3 @@
-
 Subject: Application Status Update - IIT
 
 Dear {{applicantName}},

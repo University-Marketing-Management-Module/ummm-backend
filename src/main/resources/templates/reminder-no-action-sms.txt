@@ -1,0 +1,1 @@
+Dear {{applicantName}}, you have not started your IIT application yet. Reference: {{referenceNumber}}. - IIT Admissions
