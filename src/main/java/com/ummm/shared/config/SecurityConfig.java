@@ -80,6 +80,9 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/v1/drafts/*").permitAll()
                     .requestMatchers(HttpMethod.PUT, "/api/v1/drafts/*").permitAll()
                     .requestMatchers(HttpMethod.PUT, "/api/v1/applications/*", "/api/v1/documents/*").permitAll()
+                    // Payment status and option: the payment module checks the link token or OTP token itself (staff with a JWT also work).
+                    .requestMatchers(HttpMethod.GET, "/api/v1/applications/*/payment").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/v1/applications/*/payment/option").permitAll()
                     .requestMatchers(PUBLIC).permitAll()
                     .anyRequest().authenticated())
             .exceptionHandling(e -> e

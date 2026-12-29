@@ -82,6 +82,10 @@ Staff with a JWT also work.
 | GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
 | PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
 | GET, PUT | `/api/v1/drafts/{refNo}` | guest with `X-Link-Token` (APPLICATION_LINK for that reference) or `X-Otp-Token` (START_APPLICATION for that enquiry's email or phone); staff with APPLICATION_REVIEW may read |
+| GET | `/api/v1/applications/{id}/payment` | guest with `X-Link-Token` or `X-Otp-Token` of that application; staff with APPLICATION_REVIEW |
+| POST | `/api/v1/applications/{id}/payment/option` | guest with `X-Link-Token` or `X-Otp-Token` of that application |
+
+`POST /api/v1/payments/webhook` is public because the payment provider calls it. The payment module checks the `X-Webhook-Secret` header. The secret comes from `PAYMENT_WEBHOOK_SECRET`; with `UMMM_SECURITY_STRICT=true` the app refuses to start when it is blank, under 16 characters or the default `dev`.
 
 Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
 New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
