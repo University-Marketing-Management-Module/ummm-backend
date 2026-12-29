@@ -132,7 +132,7 @@ public class EnquiryService {
         duplicateCheckService.flagSharedContacts(saved);
         saved = maybeAutoAssign(saved);
 
-        eventPublisher.publishEvent(new Events.EnquiryCreated(saved.getRefNo(), saved.getEntryPath().name()));
+        publishEnquiryCreatedSafely(saved);
         auditApi.log("PUBLIC", "ENQUIRY_CREATED", "ENQUIRY", saved.getRefNo(),
                 "Enquiry saved (entryPath=" + saved.getEntryPath()
                         + ", source=" + saved.getSource()
@@ -187,7 +187,7 @@ public class EnquiryService {
         duplicateCheckService.flagSharedContacts(saved);
         saved = maybeAutoAssign(saved);
 
-        eventPublisher.publishEvent(new Events.EnquiryCreated(saved.getRefNo(), saved.getEntryPath().name()));
+        publishEnquiryCreatedSafely(saved);
         auditApi.log(staffActor, "ENQUIRY_CREATED_STAFF", "ENQUIRY", saved.getRefNo(),
                 "Staff enquiry recorded (source=" + saved.getSource()
                         + ", pendingProgrammeMatch=" + pendingMatch + ")");
@@ -326,6 +326,15 @@ public class EnquiryService {
         enquiry.setProgramme(programmeName);
         enquiry.setStatus(STATUS_PENDING_MATCH);
         return true;
+    }
+
+    private void publishEnquiryCreatedSafely(Enquiry saved) {
+        try {
+            eventPublisher.publishEvent(new Events.EnquiryCreated(saved.getRefNo(), saved.getEntryPath().name()));
+        } catch (RuntimeException ex) {
+            log.warn("Enquiry {} was saved, but EnquiryCreated listener failed (for example SMTP unavailable): {}",
+                    saved.getRefNo(), ex.getMessage());
+        }
     }
 
     private static boolean isBlank(String value) {
