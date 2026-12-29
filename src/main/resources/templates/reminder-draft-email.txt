@@ -1,0 +1,11 @@
+Subject: Finish your IIT application
+
+Dear {{applicantName}},
+
+Your application is saved as a draft. Please return and submit it.
+
+Reference: {{referenceNumber}}
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

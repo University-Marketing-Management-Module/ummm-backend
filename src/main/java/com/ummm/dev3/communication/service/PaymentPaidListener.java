@@ -8,7 +8,10 @@ import com.ummm.dev4.payment.api.PaymentApi;
 import com.ummm.shared.enums.PaymentStatus;
 import com.ummm.shared.events.Events;
 
-import org.springframework.context.event.EventListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -23,6 +26,8 @@ import java.util.stream.Stream;
  */
 @Component
 public class PaymentPaidListener {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentPaidListener.class);
 
     private static final String MESSAGE_TYPE = "PAYMENT_CONFIRMATION";
     private static final String TEMPLATE_CODE = "payment-confirmation";
@@ -48,8 +53,17 @@ public class PaymentPaidListener {
      * Verifies payment status and sends a confirmation notification.
      * Retrieves applicant details using the application reference number.
      */
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handlePaymentPaid(Events.PaymentPaid event) {
+        try {
+            notifyRecipient(event);
+        } catch (RuntimeException exception) {
+            // A mail failure must not undo or fail the action that published the event.
+            log.warn("PaymentPaid notice failed for {}: {}", event.refNo(), exception.getClass().getSimpleName());
+        }
+    }
+
+    private void notifyRecipient(Events.PaymentPaid event) {
 
         PaymentStatus paymentStatus =
                 paymentApi.status(event.applicationId());

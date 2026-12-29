@@ -6,7 +6,10 @@ import com.ummm.dev2.enquiry.api.EnquiryApi;
 import com.ummm.dev3.communication.api.NotificationApi;
 import com.ummm.shared.events.Events;
 
-import org.springframework.context.event.EventListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -21,6 +24,8 @@ import java.util.stream.Stream;
  */
 @Component
 public class DocumentRejectedListener {
+
+    private static final Logger log = LoggerFactory.getLogger(DocumentRejectedListener.class);
 
     private static final String MESSAGE_TYPE = "DOCUMENT_UNCLEAR";
     private static final String TEMPLATE_CODE = "document-unclear";
@@ -43,8 +48,17 @@ public class DocumentRejectedListener {
      * Sends a document clarification notice to the resolved recipient.
      * Retrieves applicant details using the application reference number.
      */
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void handleDocumentRejected(Events.DocumentRejected event) {
+        try {
+            notifyRecipient(event);
+        } catch (RuntimeException exception) {
+            // A mail failure must not undo or fail the action that published the event.
+            log.warn("DocumentRejected notice failed for {}: {}", event.refNo(), exception.getClass().getSimpleName());
+        }
+    }
+
+    private void notifyRecipient(Events.DocumentRejected event) {
 
         RecipientApi.RecipientResult recipient =
                 recipientApi.resolve(event.refNo(), MESSAGE_TYPE);
