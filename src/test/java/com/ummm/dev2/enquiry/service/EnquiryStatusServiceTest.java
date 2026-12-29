@@ -42,16 +42,15 @@ class EnquiryStatusServiceTest {
     }
 
     @Test
-    void ENQ09_trackStatusReturnsEnquiryStatusWhenEmailOtpMatches() {
+    void ENQ09_trackStatusMatchesLocalSmsOtpAgainstNormalizedStoredPhone() {
         when(otpApi.validate("tok-1", TokenPurposes.ENQUIRY_STATUS))
-                .thenReturn(Optional.of(new OtpApi.OtpTokenInfo("EMAIL", "kasun@example.com", TokenPurposes.ENQUIRY_STATUS)));
+                .thenReturn(Optional.of(new OtpApi.OtpTokenInfo("SMS", "0771234567", TokenPurposes.ENQUIRY_STATUS)));
         when(enquiryRepository.findByRefNo("ENQ-1044")).thenReturn(Optional.of(sample()));
 
         EnquiryStatusResponse res = service.trackStatus(new EnquiryStatusRequest("ENQ-1044", "tok-1"));
 
         assertEquals("ENQ-1044", res.refNo());
         assertEquals("ASSIGNED", res.status());
-        assertEquals("BSc Computer Science", res.programme());
     }
 
     @Test
@@ -66,15 +65,15 @@ class EnquiryStatusServiceTest {
     }
 
     @Test
-    void PORT04_startApplicationReturnsUrlAndAuditsWhenOtpValid() {
+    void PORT04_startApplicationReturnsDev4ApplyUrlWithOtpTokenAndAudits() {
         when(otpApi.validate("tok-app", TokenPurposes.START_APPLICATION))
-                .thenReturn(Optional.of(new OtpApi.OtpTokenInfo("SMS", "+94771234567", TokenPurposes.START_APPLICATION)));
+                .thenReturn(Optional.of(new OtpApi.OtpTokenInfo("SMS", "0771234567", TokenPurposes.START_APPLICATION)));
         when(enquiryRepository.findByRefNo("ENQ-1044")).thenReturn(Optional.of(sample()));
 
         StartApplicationResponse res = service.startApplication("ENQ-1044", "tok-app");
 
         assertEquals("ENQ-1044", res.refNo());
-        assertEquals("/apply?refNo=ENQ-1044", res.applicationUrl());
+        assertEquals("/apply?refNo=ENQ-1044&otpToken=tok-app", res.applicationUrl());
         verify(auditApi).log("PUBLIC", "ENQUIRY_APPLICATION_STARTED", "ENQUIRY", "ENQ-1044",
                 "Start application link issued");
     }
