@@ -2,6 +2,7 @@ package com.ummm.dev5.registration;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 import com.ummm.dev4.application.api.ApplicationApi;
@@ -51,14 +52,15 @@ class RegistrationServiceTest {
 
     @Test
     void start_twice_does_not_create_a_duplicate() {
-        Registration existing = new Registration(5L, "ENQ-1");
+        Registration existing = mock(Registration.class);
+        when(existing.getId()).thenReturn(10L);
 
         when(repo.findByApplicationId(anyLong()))
                 .thenReturn(Optional.of(existing));
 
         Long result = service.start(5L);
 
-        assertEquals(existing.getId(), result);
+        assertEquals(10L, result);
 
         verify(repo).findByApplicationId(5L);
         verify(repo, never()).save(any(Registration.class));

@@ -8,6 +8,7 @@ import com.ummm.dev5.registration.entity.Registration;
 import com.ummm.dev5.registration.repository.RegistrationRepository;
 import com.ummm.shared.events.Events;
 import com.ummm.shared.response.PageResponse;
+import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -36,12 +37,20 @@ public class RegistrationService implements RegistrationApi {
     @Override
     @Transactional
     public Long start(Long applicationId) {
-        return repo.findByApplicationId(applicationId).map(Registration::getId).orElseGet(() -> {
-            String refNo = applications.get(applicationId).refNo();
-            Registration saved = repo.save(new Registration(applicationId, refNo));
-            audit.log("system", "REGISTRATION_STARTED", "APPLICATION", refNo, "");
-            return saved.getId();
-        });
+        Optional<Registration> existing = repo.findByApplicationId(applicationId);
+        if (existing.isPresent()) {
+            return existing.get().getId();
+        }
+
+        ApplicationApi.ApplicationDto app = applications.get(applicationId);
+        if (app == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found");
+        }
+
+        String refNo = app.refNo();
+        Registration saved = repo.save(new Registration(applicationId, refNo));
+        audit.log("system", "REGISTRATION_STARTED", "APPLICATION", refNo, "");
+        return saved.getId();
     }
 
     @Transactional(readOnly = true)
