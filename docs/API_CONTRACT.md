@@ -82,6 +82,10 @@ Staff with a JWT also work.
 | GET | `/api/v1/applications/{id}`, `/api/v1/applications/{id}/documents`, `/api/v1/documents/{id}/file` |
 | PUT | `/api/v1/applications/{id}`, `/api/v1/documents/{id}` |
 | GET, PUT | `/api/v1/drafts/{refNo}` | guest with `X-Link-Token` (APPLICATION_LINK for that reference) or `X-Otp-Token` (START_APPLICATION for that enquiry's email or phone); staff with APPLICATION_REVIEW may read |
+| GET | `/api/v1/applications/{id}/payment` | guest with `X-Link-Token` or `X-Otp-Token` of that application; staff with APPLICATION_REVIEW |
+| POST | `/api/v1/applications/{id}/payment/option` | guest with `X-Link-Token` or `X-Otp-Token` of that application |
+
+`POST /api/v1/payments/webhook` is public because the payment provider calls it. The payment module checks the `X-Webhook-Secret` header. The secret comes from `PAYMENT_WEBHOOK_SECRET`; with `UMMM_SECURITY_STRICT=true` the app refuses to start when it is blank, under 16 characters or the default `dev`.
 
 Everything else is protected. `PATCH /api/v1/documents/{id}/verification` needs DOCUMENT_VERIFY.
 New guest endpoints must be added to this table and to `SecurityConfig` in the same pull request, with a test that they reject a request with no token.
@@ -106,7 +110,7 @@ Over the limit: 429 with code `TOO_MANY_REQUESTS`, the common error shape and a 
 | auth | POST `/api/v1/auth/login`, `/auth/forgot-password`, `/auth/reset-password` (one shared counter) | 10 per minute |
 | otp-send | POST `/api/v1/otp/send` | 10 per 10 minutes |
 | otp-verify | POST `/api/v1/otp/verify` | 10 per minute |
-| public-forms | POST `/api/v1/enquiries`, `/enquiries/duplicate-check`, `/enquiries/status` | 20 per minute |
+| public-forms | POST `/api/v1/enquiries`, `/enquiries/duplicate-check`, `/enquiries/status`, `/enquiries/{refNo}/start-application` | 20 per minute |
 
 Settings: `ummm.rate-limit.enabled`, `auth-per-minute`, `otp-send-per-ten-minutes`, `otp-verify-per-minute`, `public-form-per-minute`.
 Counters are in memory per instance and reset on restart. Behind a reverse proxy, set `server.forward-headers-strategy` so the real client IP is used.
@@ -115,20 +119,21 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 
 ## Real OTP (ummm.otp.stub-enabled=false)
 
-- `POST /api/v1/otp/send` generates a random 6-digit code, stores only its hash, and delivers it through `NotificationApi.send` with the templates `otp-verification-email.txt` (EMAIL) and `otp-verification-sms.txt` (SMS). Template parameters: `otp`, `purposeText`, `validMinutes`.
+- `POST /api/v1/otp/send` generates a random 6-digit code, stores only its hash, and delivers it through `NotificationApi.send` with the template code `otp-verification` (the notification sender adds `-email` or `-sms` and `.txt` itself, so the files are `otp-verification-email.txt` and `otp-verification-sms.txt`). Template parameters: `otp`, `purposeText`, `validMinutes`.
+- - Template codes passed to `NotificationApi.send` never include the channel or the `.txt` extension.
 - A code expires after 10 minutes, works once, and locks after 5 wrong attempts. A new send replaces the previous code.
 - Limits per email or phone (a phone is compared by its last 9 digits): one send per 60 seconds, 5 sends per hour. Over the limit: 429.
 - If the message cannot be delivered: 503, and the code is cancelled so the person can try again at once.
 - Every failed verification returns the same message: `Invalid or expired OTP code`.
 - The otpToken returned by `/otp/verify` is still valid until it expires (30 minutes), even after use. Making the token itself single-use is a later task.
-- Settings: `ummm.otp.code-minutes`, `max-attempts`, `resend-cooldown-seconds`, `max-sends-per-hour`, `token-minutes`, `email-template`, `sms-template`.
+- Settings: `ummm.otp.code-minutes`, `max-attempts`, `resend-cooldown-seconds`, `max-sends-per-hour`, `token-minutes`, `email-template`, `sms-template` (both default to `otp-verification`).
 
 ## Applicant accounts (ummm.applicant-account.stub-enabled=false)
 
 `ApplicantAccountApi.createFromApplication(refNo)` is called by the application module at submit (return value not needed).
 - Reads the email from `EnquiryApi.contact(refNo)` and the name from `EnquiryApi.get(refNo)`.
 - Creates an APPLICANT user_account (no roles) with a random 12-character temporary password, stored hashed. Links the reference number in `applicant_account`.
-- Sends `applicant-credentials-email.txt` through `NotificationApi` with `name`, `email`, `temporaryPassword`, `loginUrl`.
+- Sends the template code `applicant-credentials` through `NotificationApi` (the sender adds `-email` and `.txt`, so the file is `applicant-credentials-email.txt`) with `name`, `email`, `temporaryPassword`, `loginUrl`.
 - Same reference number twice: same account, one email. A second application from the same email reuses the account and sends no new password.
 - An email that belongs to a staff account is never reused: returns null and logs a warning.
 - A failed email does not fail the submission. The account is kept and the applicant uses forgot password.
@@ -142,10 +147,10 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | GET | `/courses/{id}` | public | programme details |
 | GET | `/courses/{id}/documents` | public | mandatory + optional documents |
 | GET | `/courses/{id}/fees, /payment-structures, /intakes` | public | fee types, payment options, intakes |
-| POST | `/enquiries/duplicate-check` | public | {email,phone} -> existing details or none |
+| POST | `/enquiries/duplicate-check` | public | `{email,phone,otpToken?}` (or `X-Otp-Token`) -> `{exactMatch,sharedContactDetected,otpRequired,matchedRefNo,existingDetails}`; personal details returned only with valid OTP for that email/phone |
 | POST | `/enquiries` | public | form fields (title, firstName, middleName, lastName, ageGroup `18_OR_OVER`\|`UNDER_18`, source, phone, email, helpMessage, programme, preferredContactMethod), entryPath, contactConsent, marketingConsent, emailOtpToken, phoneOtpToken -> {refNo} |
-| POST | `/enquiries/status` | public | {refNo,otpToken} -> status |
-| POST | `/enquiries/{refNo}/start-application` | public + OTP | -> {applicationUrl} |
+| POST | `/enquiries/status` | public | `{refNo,otpToken}` (`ENQUIRY_STATUS`) -> status |
+| POST | `/enquiries/{refNo}/start-application` | public + OTP | `{otpToken}` (`START_APPLICATION`) -> `{refNo,applicationUrl}` (`/apply?refNo=...&otpToken=...`) |
 | GET | `/enquiries` | internal | search behind EnquiryApi.search (used by Dev5 manager list). Filters: source, programme, entryPath, status, year, intake |
 | GET | `/enquiries/{refNo}` | ENQUIRY_VIEW | one enquiry: refNo, status, entryPath, programme, source, title, firstName, middleName, lastName, ageGroup, helpMessage |
 | GET | `/enquiries/{refNo}/contact` | internal | email, phone, preferredContactMethod, guardian, consents (contactConsent, marketingConsent, guardianConsent) |
@@ -180,7 +185,8 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry |
 | GET, PUT | `/applications/{id}` | owner, APPLICATION_REVIEW | read/edit; edit refused after offer issued |
 | POST | `/applications/{id}/submit` | owner | confirm + privacy notice + guardian consent; creates account |
-| GET | `/applications` | APPLICATION_REVIEW | filters: status, documentCompletion |
+| GET | `/applications` | APPLICATION_REVIEW | newest first, paged (`page` from 0, `size` up to 100); filters: `status` (DRAFT\|SUBMITTED), `documentCompletion` (NOT_STARTED\|INCOMPLETE\|COMPLETE), `refNo` (part of the reference); items {id, refNo, status, documentStatus, programme, createdAt, submittedAt} |
+| POST | `/applications` | link token, otpToken or applicant | start, prefilled from enquiry; if the enquiry already has an application, returns that one (same shape) |
 | PATCH | `/applications/{id}/status` | internal | used by Dev5 for rejection |
 | GET | `/applications/{id}/requirements` | owner, staff | documents, fees, payment conditions |
 | GET | `/applications/{id}/documents` | owner, staff | checklist with statuses |
@@ -188,9 +194,9 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 | PUT | `/documents/{docId}` | owner | replacement upload |
 | PATCH | `/documents/{docId}/verification` | DOCUMENT_VERIFY | {status VERIFIED|UNCLEAR,remarks}; UNCLEAR publishes DocumentRejected |
 | GET | `/documents/{docId}/file` | owner, staff | download the stored file |
-| GET | `/applications/{id}/payment` | owner, staff | payment status + option |
-| POST | `/applications/{id}/payment/option` | owner | {option FULL|INSTALMENT} |
-| POST | `/payments/webhook` | signed, no JWT | payment result from provider |
+| GET | `/applications/{id}/payment` | owner (X-Link-Token or X-Otp-Token), APPLICATION_REVIEW | {applicationId, refNo, option, status NOT_PAID\|PENDING\|PAID, reference, paidAt}; NOT_PAID until an option is chosen |
+| POST | `/applications/{id}/payment/option` | owner (token headers) | {option FULL\|INSTALMENT} -> status PENDING; can change until PAID; 409 if still a draft or already PAID |
+| POST | `/payments/webhook` | header `X-Webhook-Secret`, no JWT | {applicationId, reference, result PAID\|FAILED}; PAID records it, publishes PaymentPaid and calls RegistrationApi.start; a repeated PAID changes nothing; 401 wrong secret, 404 no option chosen yet |
 | GET, POST, PUT | `/events` | EVENT_MANAGE | events |
 | GET | `/sources` | public | optional `?cmp=CODE` -> {sources[{code,name}], events[{id,name}], campaigns[{code,name}], campaign}; `campaign` is the campaign of the code, or null |
 | GET, POST | `/events` | EVENT_MANAGE | list (latest first) / create {name, eventDate, location, description, programmeCodes[]} |

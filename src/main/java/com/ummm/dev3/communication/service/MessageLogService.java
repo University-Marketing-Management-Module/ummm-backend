@@ -4,6 +4,8 @@ package com.ummm.dev3.communication.service;
 import com.ummm.dev3.communication.entity.MessageLog;
 import com.ummm.dev3.communication.repository.MessageLogRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -27,6 +29,7 @@ public class MessageLogService {
      * Saves a notification delivery log.
      * Called by NotificationSender.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveMessageLog(
             String messageId,
             String recipient,
@@ -57,6 +60,7 @@ public class MessageLogService {
      * Called by MessageService.
      * Covers FR-COM-03.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MessageLog createCounsellorMessage(
             String referenceNumber,
             String recipient,
@@ -83,6 +87,7 @@ public class MessageLogService {
      * Called after email delivery or retry.
      * Covers FR-COM-03.
      */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public MessageLog updateMessageStatus(
             Long id,
             String status,

@@ -10,4 +10,7 @@ public interface ApplicationApi {
     ApplicationDto byRefNo(String refNo);
     void updateStatus(Long applicationId, String status);
     PageResponse<ApplicationDto> reviewQueue(int page, int size);
+
+    /** Proves the caller owns this application with a link token or an OTP token. Throws 401 if not. */
+    void requireAccess(Long applicationId, String linkToken, String otpToken);
 }

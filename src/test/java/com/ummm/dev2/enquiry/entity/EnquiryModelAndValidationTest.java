@@ -56,13 +56,13 @@ class EnquiryModelAndValidationTest {
     }
 
     @Test
-    void ENQ01_ENQ03_enquiryCreateRequestPassesWithoutOtpTokens() {
+    void ENQ01_ENQ03_ENQ04_validEnquiryCreateRequestPassesBeanValidation() {
         EnquiryCreateRequest valid = new EnquiryCreateRequest(
                 "Ms", "Nimali", "Dilani", "Silva", "18_OR_OVER",
                 SourceType.WEB, "+94772345678", "nimali@example.com",
                 "Need fee details", "CS-BSC", "BSc (Hons) Computer Science",
                 "September 2027", 2027, "EMAIL", EntryPath.KNOW_PROCESS,
-                true, false, null, null,
+                true, false, "email-otp-token", "phone-otp-token",
                 null, null, null, null
         );
 
@@ -71,12 +71,12 @@ class EnquiryModelAndValidationTest {
     }
 
     @Test
-    void ENQ01_ENQ03_ENQ07_invalidConsentAgeGroupAndGuardianFailValidation() {
+    void ENQ01_ENQ03_ENQ04_ENQ07_invalidConsentOtpAgeGroupAndGuardianFailValidation() {
         EnquiryCreateRequest invalid = new EnquiryCreateRequest(
                 "Mr", "Kasun", null, "Perera", "INVALID_AGE",
                 SourceType.WEB, "+94771234567", "not-an-email",
                 null, null, null, null, null, "SMS", EntryPath.NEED_COUNSELLOR,
-                false, false, null, null,
+                false, false, "", " ",
                 null, null, null,
                 new GuardianRequest("", "", "", "bad-email", false, false)
         );
@@ -89,6 +89,8 @@ class EnquiryModelAndValidationTest {
         assertTrue(invalidFields.contains("email"));
         assertTrue(invalidFields.contains("preferredContactMethod"));
         assertTrue(invalidFields.contains("contactConsent"));
+        assertTrue(invalidFields.contains("emailOtpToken"));
+        assertTrue(invalidFields.contains("phoneOtpToken"));
         assertTrue(invalidFields.contains("guardian.guardianName"));
         assertTrue(invalidFields.contains("guardian.relationship"));
         assertTrue(invalidFields.contains("guardian.guardianPhone"));

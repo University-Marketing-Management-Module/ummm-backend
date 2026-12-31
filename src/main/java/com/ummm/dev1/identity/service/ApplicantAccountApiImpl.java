@@ -31,7 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ApplicantAccountApiImpl implements ApplicantAccountApi {
     private static final Logger log = LoggerFactory.getLogger(ApplicantAccountApiImpl.class);
 
-    static final String DEFAULT_TEMPLATE = "applicant-credentials-email.txt";
+    static final String DEFAULT_TEMPLATE = "applicant-credentials";
     private static final String APPLICANT = "APPLICANT";
     private static final String LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
     private static final String DIGITS = "23456789";

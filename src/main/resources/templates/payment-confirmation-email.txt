@@ -1,0 +1,13 @@
+Subject: Payment Received - Informatics Institute of Technology (IIT)
+
+Dear {{applicantName}},
+
+We are pleased to confirm that your payment has been successfully received.
+
+Application Reference: {{referenceNumber}}
+
+Thank you for completing your payment. Please log in to the application portal for further updates regarding your application.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 @TestPropertySource(properties = "ummm.applicant-account.stub-enabled=false")
 class ApplicantAccountIntegrationTest {
-    private static final String TEMPLATE = "applicant-credentials-email.txt";
+    private static final String TEMPLATE = "applicant-credentials";
 
     @Autowired ApplicantAccountApi api;
     @Autowired UserAccountRepository users;

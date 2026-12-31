@@ -57,4 +57,11 @@ public interface MessageLogRepository
             String status,
             String referenceNumber,
             Pageable pageable);
+
+    /** Counts for the engagement report (FR-COM-10). */
+    long countByStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            String status, java.time.OffsetDateTime from, java.time.OffsetDateTime to);
+
+    long countByTemplateCodeStartingWithAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            String prefix, String status, java.time.OffsetDateTime from, java.time.OffsetDateTime to);
 }

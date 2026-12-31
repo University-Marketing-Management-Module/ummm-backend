@@ -1,0 +1,11 @@
+Subject: Your IIT enquiry
+
+Dear {{applicantName}},
+
+You sent us an enquiry and have not started an application yet. Contact us if you need help.
+
+Reference: {{referenceNumber}}
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

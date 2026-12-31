@@ -1,0 +1,1 @@
+Congratulations {{applicantName}}! IIT has issued an offer of admission for your application {{referenceNumber}}. Please log in to the application portal to review your offer. - IIT Admissions

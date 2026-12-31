@@ -66,7 +66,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 new Rule("otp-send", "POST", List.of("/api/v1/otp/send"), Math.max(1, otpSend), Duration.ofMinutes(10)),
                 new Rule("otp-verify", "POST", List.of("/api/v1/otp/verify"), Math.max(1, otpVerify), Duration.ofMinutes(1)),
                 new Rule("public-forms", "POST",
-                        List.of("/api/v1/enquiries", "/api/v1/enquiries/duplicate-check", "/api/v1/enquiries/status"),
+                        List.of("/api/v1/enquiries", "/api/v1/enquiries/duplicate-check", "/api/v1/enquiries/status",
+                                "/api/v1/enquiries/*/start-application"),
                         Math.max(1, publicForm), Duration.ofMinutes(1)));
     }
 

@@ -1,0 +1,1 @@
+Dear {{applicantName}}, your payment for application {{referenceNumber}} has been successfully received by IIT. Thank you. - IIT Admissions

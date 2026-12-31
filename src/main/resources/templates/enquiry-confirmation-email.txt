@@ -1,0 +1,15 @@
+Subject: Enquiry Received - Informatics Institute of Technology (IIT)
+
+Dear {{applicantName}},
+
+Thank you for contacting the Informatics Institute of Technology (IIT).
+
+We have successfully received your enquiry.
+
+Your enquiry reference number is: {{referenceNumber}}
+
+Our admissions team will review your enquiry and contact you regarding the next steps.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

@@ -12,6 +12,10 @@ import com.ummm.shared.permissions.Permissions;
 import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.ummm.dev4.application.dto.ApplicationListItem;
+import com.ummm.dev4.application.service.ApplicationListService;
+import com.ummm.shared.response.PageResponse;
+import com.ummm.shared.security.RequirePermission;
 
 // Exposes the application REST endpoints.
 @RestController
@@ -20,11 +24,26 @@ public class ApplicationController {
 
     private final ApplicationService applicationService;
     private final ApplicationDetailsService detailsService;
+    private final ApplicationListService listService;
 
     public ApplicationController(ApplicationService applicationService,
-                                 ApplicationDetailsService detailsService) {
+                                 ApplicationDetailsService detailsService,
+                                 ApplicationListService listService) {
         this.applicationService = applicationService;
         this.detailsService = detailsService;
+        this.listService = listService;
+    }
+
+    // Staff list of applications, newest first. Filters (all optional): status, documentCompletion, refNo.
+    @GetMapping
+    @RequirePermission(Permissions.APPLICATION_REVIEW)
+    public PageResponse<ApplicationListItem> list(
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "documentCompletion", required = false) String documentCompletion,
+            @RequestParam(value = "refNo", required = false) String refNo,
+            @RequestParam(value = "page", defaultValue = "0") int page,
+            @RequestParam(value = "size", defaultValue = "20") int size) {
+        return listService.list(status, documentCompletion, refNo, page, size);
     }
 
     // Receives the application-start request.
@@ -51,6 +70,8 @@ public class ApplicationController {
             Authentication authentication) {
         return detailsService.getDetails(id, linkToken, otpToken, isReviewer(authentication));
     }
+
+
 
     // Edits the personal and course details (FR-APP-05, FR-APP-12).
     @PutMapping("/{id}")

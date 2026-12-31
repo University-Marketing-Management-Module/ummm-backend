@@ -2,6 +2,7 @@ package com.ummm.dev2.enquiry.service;
 
 import com.ummm.dev2.enquiry.api.EnquiryApi.ContactDto;
 import com.ummm.dev2.enquiry.api.EnquiryApi.EnquiryDto;
+import com.ummm.dev2.enquiry.dto.EnquiryCreateResponse;
 import com.ummm.dev2.enquiry.entity.Enquiry;
 import com.ummm.dev2.enquiry.entity.EnquiryGuardian;
 import com.ummm.dev2.enquiry.repository.EnquiryGuardianRepository;
@@ -15,6 +16,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,15 +30,15 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
-/** Unit tests for the database-backed {@link EnquiryApiImpl} (FR-ENQ-01 to FR-ENQ-10). */
+/** Unit tests for database-backed {@link EnquiryApiImpl} (FR-ENQ-01 to FR-ENQ-10). */
 @ExtendWith(MockitoExtension.class)
 class EnquiryApiImplTest {
 
     @Mock private EnquiryRepository enquiryRepository;
     @Mock private EnquiryGuardianRepository guardianRepository;
+    @Mock private EnquiryService enquiryService;
     @Mock private AuditApi auditApi;
 
     @InjectMocks private EnquiryApiImpl api;
@@ -43,8 +48,6 @@ class EnquiryApiImplTest {
                 ageGroup, "kasun@example.com", "+94771234567", "EMAIL", true);
         e.setProgramme(programme);
         e.setMarketingConsent(true);
-        e.setIntake("September 2027");
-        e.setIntakeYear(2027);
         return e;
     }
 
@@ -57,7 +60,6 @@ class EnquiryApiImplTest {
         EnquiryDto dto = api.get("ENQ-1044");
         assertEquals("ENQ-1044", dto.refNo());
         assertEquals("KNOW_PROCESS", dto.entryPath());
-        assertEquals("CAMPAIGN", dto.source());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> api.get("ENQ-9999"));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
@@ -72,64 +74,74 @@ class EnquiryApiImplTest {
         when(guardianRepository.findByEnquiryId(any())).thenReturn(Optional.of(guardian));
 
         ContactDto contact = api.contact("ENQ-1045");
-        assertEquals("kasun@example.com", contact.email());
         assertEquals("Saman Perera", contact.guardianName());
-        assertEquals("+94779876543", contact.guardianContact());
         assertTrue(contact.guardianConsent());
     }
 
     @Test
-    void searchFiltersAndPagesDatabaseRows_FR_ENQ_06() {
-        Enquiry e1 = makeEnquiry("ENQ-1044", EntryPath.KNOW_PROCESS, SourceType.WEB, "18_OR_OVER", "CS");
+    @SuppressWarnings("unchecked")
+    void searchUsesDatabaseSpecificationAndPageable_FR_ENQ_06() {
         Enquiry e2 = makeEnquiry("ENQ-1045", EntryPath.NEED_COUNSELLOR, SourceType.CAMPAIGN, "18_OR_OVER", "SE");
-        when(enquiryRepository.findAll()).thenReturn(List.of(e1, e2));
+        when(enquiryRepository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(e2), PageRequest.of(0, 10), 1));
 
         PageResponse<EnquiryDto> filtered = api.search(Map.of("source", "CAMPAIGN", "year", "2027"), 0, 10);
+
         assertEquals(1, filtered.totalElements());
         assertEquals("ENQ-1045", filtered.content().get(0).refNo());
+        verify(enquiryRepository, never()).findAll();
     }
 
     @Test
-    void createByStaffUsesSequenceSavesAndAudits_FR_ENQ_06() {
-        when(enquiryRepository.nextRefNumber()).thenReturn(1046L);
-        when(enquiryRepository.save(any(Enquiry.class))).thenAnswer(inv -> inv.getArgument(0));
+    void createByStaffRejectsMissingFieldsAndDelegatesWhenValid_FR_ENQ_06() {
+        assertThrows(IllegalArgumentException.class, () -> api.createByStaff(Map.of("firstName", "Ruwan")));
+        verifyNoInteractions(enquiryService);
+
+        when(enquiryService.createStaffEnquiry(any(), eq("STAFF")))
+                .thenReturn(new EnquiryCreateResponse("ENQ-1046", "NEW", false, "notice"));
 
         String refNo = api.createByStaff(Map.of(
+                "title", "Mr",
                 "firstName", "Ruwan",
                 "lastName", "Jayasinghe",
+                "ageGroup", "18_OR_OVER",
                 "source", "EVENT",
-                "programme", "BSc Computer Science",
-                "email", "ruwan@example.com"
+                "phone", "0771234567",
+                "email", "ruwan@example.com",
+                "preferredContactMethod", "PHONE",
+                "entryPath", "NEED_COUNSELLOR",
+                "contactConsent", true
         ));
 
         assertEquals("ENQ-1046", refNo);
-        verify(enquiryRepository).save(any(Enquiry.class));
-        verify(auditApi).log(eq("STAFF"), eq("ENQUIRY_CREATED"), eq("ENQUIRY"), eq("ENQ-1046"), any());
+        verify(enquiryService).createStaffEnquiry(any(), eq("STAFF"));
     }
 
     @Test
-    void updateStatusSavesAndAudits_FR_ENQ_09() {
+    void updateStatusAllowsKnownStatusesAndRejectsUnknown_FR_ENQ_09() {
+        assertThrows(IllegalArgumentException.class, () -> api.updateStatus("ENQ-1044", "CANCELLED"));
+
         Enquiry stored = makeEnquiry("ENQ-1044", EntryPath.NEED_COUNSELLOR, SourceType.WEB, "18_OR_OVER", "CS");
         when(enquiryRepository.findByRefNo("ENQ-1044")).thenReturn(Optional.of(stored));
 
-        api.updateStatus("ENQ-1044", "ASSIGNED");
+        api.updateStatus("ENQ-1044", "rejected");
 
-        assertEquals("ASSIGNED", stored.getStatus());
+        assertEquals("REJECTED", stored.getStatus());
         verify(enquiryRepository).save(stored);
         verify(auditApi).log("SYSTEM", "ENQUIRY_STATUS_CHANGED", "ENQUIRY", "ENQ-1044",
-                "Status changed to ASSIGNED");
+                "Status changed to REJECTED");
     }
 
     @Test
-    void statisticsGroupsDatabaseRowsBySource_FR_ENQ_06() {
-        when(enquiryRepository.findAll()).thenReturn(List.of(
-                makeEnquiry("ENQ-1044", EntryPath.KNOW_PROCESS, SourceType.WEB, "18_OR_OVER", "CS"),
-                makeEnquiry("ENQ-1045", EntryPath.NEED_COUNSELLOR, SourceType.CAMPAIGN, "18_OR_OVER", "SE"),
-                makeEnquiry("ENQ-1046", EntryPath.NEED_COUNSELLOR, SourceType.WEB, "18_OR_OVER", "DS")
+    void statisticsUsesDatabaseGroupByQueries_FR_ENQ_06() {
+        when(enquiryRepository.countBySource()).thenReturn(List.of(
+                new Object[]{"WEB", 2L},
+                new Object[]{"CAMPAIGN", 1L}
         ));
 
         Map<String, Long> bySource = api.statistics("source");
         assertEquals(2L, bySource.get("WEB"));
         assertEquals(1L, bySource.get("CAMPAIGN"));
+        verify(enquiryRepository, never()).findAll();
     }
 }

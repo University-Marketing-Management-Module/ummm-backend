@@ -1,0 +1,17 @@
+Subject: Document Requires Resubmission - Informatics Institute of Technology (IIT)
+
+Dear {{applicantName}},
+
+We have reviewed the document submitted with your application.
+
+Unfortunately, the document requires clarification or resubmission.
+
+Application Reference: {{referenceNumber}}
+
+Reason: {{remarks}}
+
+Please log in to the application portal, review the feedback, and upload a corrected document.
+
+Best regards,
+Admissions Team
+Informatics Institute of Technology (IIT)

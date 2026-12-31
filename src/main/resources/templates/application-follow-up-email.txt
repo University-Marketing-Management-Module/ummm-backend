@@ -1,4 +1,3 @@
-
 Subject: Application Follow-up Reminder - IIT
 
 Dear {{applicantName}},

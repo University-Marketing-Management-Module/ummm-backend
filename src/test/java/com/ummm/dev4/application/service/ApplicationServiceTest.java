@@ -141,17 +141,31 @@ class ApplicationServiceTest {
     }
 
     @Test
-    void shouldNotCreateDuplicateApplication() {
+    void shouldReturnExistingApplicationInsteadOfCreatingAnother() {
         validLinkToken();
+        ApplicationPrefillResponse prefill = mock(ApplicationPrefillResponse.class);
+        when(prefillService.prefill(REF)).thenReturn(prefill);
         when(applicationRepository.findByRefNo(REF))
                 .thenReturn(Optional.of(new Application(REF)));
+
+        ApplicationStartResponse response = applicationService.startApplication(linkRequest());
+
+        assertEquals(REF, response.refNo());
+        assertEquals("DRAFT", response.status());
+        assertSame(prefill, response.prefill());
+        verify(applicationRepository, never()).save(any());
+        verifyNoInteractions(auditApi);
+    }
+
+    @Test
+    void shouldNotReturnExistingApplicationWithoutAValidToken() {
+        when(linkTokenApi.validate("link-1", TokenPurposes.APPLICATION_LINK))
+                .thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
                 () -> applicationService.startApplication(linkRequest()));
 
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertEquals("An application already exists for this enquiry.", ex.getReason());
-        verify(applicationRepository, never()).save(any());
-        verifyNoInteractions(auditApi);
+        assertEquals(HttpStatus.UNAUTHORIZED, ex.getStatusCode());
+        verify(applicationRepository, never()).findByRefNo(any());
     }
 }
