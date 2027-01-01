@@ -36,7 +36,7 @@ public class AuthService {
                 .filter(u -> encoder.matches(req.password(), u.getPasswordHash()))
                 .orElseThrow(() -> unauthorized("Invalid email or password"));
         return new LoginResponse(accessToken(user), jwt.createRefreshToken(user.getId()),
-                user.getUserType(), roleCodes(user));
+                user.getUserType(), roleCodes(user), user.isMustChangePassword());
     }
 
     @Transactional(readOnly = true)

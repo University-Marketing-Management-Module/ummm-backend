@@ -117,6 +117,7 @@ public class ApplicantAccountApiImpl implements ApplicantAccountApi {
         account.setFullName(name);
         account.setUserType(APPLICANT);
         account.setEnabled(true);
+        account.setMustChangePassword(true);
         UserAccount saved = users.save(account);
         link(ref, saved.getId());
         audit.log(CurrentAccount.actor(), "APPLICANT_ACCOUNT_CREATED", "ACCOUNT", ref, "accountId=" + saved.getId());

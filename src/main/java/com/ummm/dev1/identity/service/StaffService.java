@@ -66,6 +66,7 @@ public class StaffService {
         user.setFullName(request.fullName().trim());
         user.setUserType(STAFF);
         user.setEnabled(true);
+        user.setMustChangePassword(true);
         user.getRoles().addAll(assigned);
         UserAccount saved = users.save(user);
 
