@@ -53,6 +53,7 @@ public class PasswordService {
         }
 
         user.setPasswordHash(encoder.encode(request.newPassword()));
+        user.setMustChangePassword(false);
         users.save(user);
         audit.log(actor, "PASSWORD_CHANGED", "ACCOUNT", String.valueOf(user.getId()), "self-service change");
     }
@@ -73,6 +74,7 @@ public class PasswordService {
         PasswordPolicy.check(request.newPassword());
 
         user.setPasswordHash(encoder.encode(request.newPassword()));
+        user.setMustChangePassword(false);
         users.save(user);
         audit.log(String.valueOf(user.getId()), "PASSWORD_RESET", "ACCOUNT", String.valueOf(user.getId()), "forgot-password reset");
     }

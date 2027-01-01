@@ -1,0 +1,2 @@
+-- Dev1: accounts created with a temporary or administrator-chosen password must change it at first login (FR-ACC-02, 03).
+ALTER TABLE user_account ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT FALSE;

@@ -139,6 +139,10 @@ A module that adds a new public POST endpoint (for example the chatbot) asks Dev
 - A failed email does not fail the submission. The account is kept and the applicant uses forgot password.
 - Returns null (nothing created) when the enquiry has no email.
 
+## Must change password (FR-ACC-02, 03)
+
+`POST /api/v1/auth/login` now also returns `mustChangePassword` (boolean). It is `true` for applicant accounts created with a temporary password and for staff created by an administrator, and it becomes `false` after `/me/change-password` or `/auth/reset-password`.
+The backend only reports the flag and does not block other calls. The frontend must send the user to the change-password screen when it is `true`.
 
 ## Dev2 - IIT course API, public portal, enquiry
 | Method | Path | Access | Request / response |

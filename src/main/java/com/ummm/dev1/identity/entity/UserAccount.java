@@ -14,6 +14,7 @@ public class UserAccount {
     @Column(name = "full_name", nullable = false) private String fullName;
     @Column(name = "user_type", nullable = false) private String userType; // STAFF or APPLICANT
     @Column(nullable = false) private boolean enabled = true;
+    @Column(name = "must_change_password", nullable = false) private boolean mustChangePassword;
 
     @ManyToMany(fetch = FetchType.EAGER)
     @JoinTable(name = "user_role",
@@ -32,5 +33,7 @@ public class UserAccount {
     public void setUserType(String userType) { this.userType = userType; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public boolean isMustChangePassword() { return mustChangePassword; }
+    public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
     public Set<Role> getRoles() { return roles; }
 }
